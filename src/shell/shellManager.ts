@@ -92,20 +92,36 @@ function whitelistEnvironment(config: AppConfig, additions: Record<string, strin
 export class ShellManager {
   private readonly active = new Map<string, InternalShellSession>();
   private readonly completed = new Map<string, InternalShellSession>();
+  private readonly activeByOwner = new Map<string, number>();
+  private activeTotal = 0;
 
   constructor(private readonly config: AppConfig) {}
 
   async start(input: ShellStartInput): Promise<ShellSession> {
-    const ownedActive = [...this.active.values()].filter((session) => session.ownerId === input.ownerId).length;
+    const ownedActive = this.activeByOwner.get(input.ownerId) ?? 0;
     if (ownedActive >= this.config.security.maxActiveShellSessionsPerSubject) {
       throw new AppError(
         "SHELL_SESSION_LIMIT",
         `Active shell session limit reached for subject: ${this.config.security.maxActiveShellSessionsPerSubject}`
       );
     }
-    if (this.active.size >= this.config.shell.maxActiveSessions) {
+    if (this.activeTotal >= this.config.shell.maxActiveSessions) {
       throw new AppError("SHELL_SESSION_LIMIT", `Active shell session limit reached: ${this.config.shell.maxActiveSessions}`);
     }
+    this.activeByOwner.set(input.ownerId, ownedActive + 1);
+    this.activeTotal += 1;
+    try {
+      return await this.startSession(input);
+    } catch (error) {
+      const owned = this.activeByOwner.get(input.ownerId) ?? 0;
+      if (owned <= 1) this.activeByOwner.delete(input.ownerId);
+      else this.activeByOwner.set(input.ownerId, owned - 1);
+      this.activeTotal -= 1;
+      throw error;
+    }
+  }
+
+  private async startSession(input: ShellStartInput): Promise<ShellSession> {
     const access = await resolveAccessPath(this.config, input.cwd, { mode: "rw", mustExist: true });
     const info = await fs.stat(access.realPath);
     if (!info.isDirectory()) throw new AppError("PATH_INVALID", `Shell cwd is not a directory: ${access.realPath}`);
@@ -194,6 +210,10 @@ export class ShellManager {
       session.signal = signal;
       session.endedAt = Date.now();
       this.active.delete(id);
+      this.activeTotal -= 1;
+      const owned = this.activeByOwner.get(session.ownerId) ?? 0;
+      if (owned <= 1) this.activeByOwner.delete(session.ownerId);
+      else this.activeByOwner.set(session.ownerId, owned - 1);
       const completedSession: InternalShellSession = {
         ...session,
         child: undefined,
