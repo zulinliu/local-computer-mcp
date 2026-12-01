@@ -60,6 +60,9 @@ export function resolveShellExecutable(executable: string): { path: string; fami
     ? isExecutableFile(executable) ? executable : resolveExecutable(executable)
     : resolveExecutable(executable);
   if (!resolved) throw new AppError("SHELL_NOT_FOUND", `Shell executable not found: ${executable}`);
+  if (!isCommandShell(resolved)) {
+    throw new AppError("SHELL_UNSUPPORTED", `Executable is not a command shell: ${resolved}`);
+  }
   return { path: resolved, family: classifyShell(resolved) };
 }
 
@@ -99,6 +102,14 @@ async function accountDefaultShell(): Promise<{ path: string | null; source: str
     return { path: shell, source: "passwd" };
   }
   return { path: null, source: "none" };
+}
+
+function resolveFamilyExecutable(family: StableShellFamily): string | null {
+  return resolveFamilyCandidates(family)
+    .map((candidate) => candidate ? resolveExecutable(candidate) : null)
+    .find((resolved): resolved is string => Boolean(resolved) &&
+      classifyShell(resolved!) === family &&
+      isCommandShell(resolved!)) ?? null;
 }
 
 async function shellVersion(executable: string, family: StableShellFamily): Promise<string | undefined> {
@@ -148,21 +159,25 @@ export async function resolveShell(
     selected = { family: requested.family ?? resolved.family, executable: resolved.path, source: "per-call" };
     source = "per-call";
   } else if (requested?.family) {
-    const candidate = resolveFamilyCandidates(requested.family).find((item) => item && resolveExecutable(item));
+    const candidate = resolveFamilyExecutable(requested.family);
     if (!candidate) throw new AppError("SHELL_NOT_FOUND", `Requested shell family is unavailable: ${requested.family}`);
     const resolved = resolveExecutable(candidate)!;
     selected = { family: requested.family, executable: resolved, source: "per-call-family" };
     source = "per-call-family";
   } else if (configExecutable) {
-    const resolved = resolveShellExecutable(configExecutable);
-    selected = { family: configFamily ?? resolved.family, executable: resolved.path, source: "config" };
-    source = "config";
+    try {
+      const resolved = resolveShellExecutable(configExecutable);
+      selected = { family: configFamily ?? resolved.family, executable: resolved.path, source: "config" };
+      source = "config";
+    } catch {
+      // An invalid configured shell falls through to platform discovery.
+    }
   } else if (configFamily) {
-    const candidate = resolveFamilyCandidates(configFamily).find((item) => item && resolveExecutable(item));
+    const candidate = resolveFamilyExecutable(configFamily);
     if (!candidate) throw new AppError("SHELL_NOT_FOUND", `Configured shell family is unavailable: ${configFamily}`);
     selected = { family: configFamily, executable: resolveExecutable(candidate)!, source: "config-family" };
     source = "config-family";
-  } else if (accountFamily && isStableFamily(accountFamily) && account.path) {
+  } else if (accountFamily && isStableFamily(accountFamily) && account.path && isCommandShell(account.path)) {
     selected = {
       family: accountFamily,
       executable: resolveShellExecutable(account.path).path,
@@ -178,7 +193,7 @@ export async function resolveShell(
         ? ["zsh", "bash", "posix"]
         : ["bash", "zsh", "posix"];
     for (const family of fallbacks) {
-      const candidate = resolveFamilyCandidates(family).find((item) => item && resolveExecutable(item));
+      const candidate = resolveFamilyExecutable(family);
       if (candidate) {
         const resolved = resolveExecutable(candidate)!;
         selected = { family, executable: resolved, source: `platform-${process.platform}` };
