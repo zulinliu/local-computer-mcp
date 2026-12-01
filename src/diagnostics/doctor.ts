@@ -22,6 +22,16 @@ export async function runDoctor(config: AppConfig): Promise<DoctorReport> {
     ok: true,
     value: { platform: process.platform, arch: process.arch, release: os.release() }
   });
+
+  if (config.sandbox.enabled) {
+    const sandboxExecutable = resolveExecutable(config.sandbox.provider);
+    checks.push({
+      name: "sandbox",
+      ok: sandboxExecutable !== null,
+      value: sandboxExecutable ? { provider: config.sandbox.provider, path: sandboxExecutable, image: config.sandbox.image } : null,
+      error: sandboxExecutable ? undefined : `${config.sandbox.provider} is enabled but was not found on PATH`
+    });
+  }
   checks.push({ name: "node", ok: Number(process.versions.node.split(".")[0]) >= 22, value: process.version });
 
   for (const root of config.roots) {

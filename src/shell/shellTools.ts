@@ -6,6 +6,7 @@ import type { SecurityPolicy } from "../security/policy.js";
 import type { ToolResultData } from "../types.js";
 import type { ServerContext } from "../fs/fsTools.js";
 import type { ShellManager } from "./shellManager.js";
+import { visibleRoots } from "../security/policy.js";
 
 function jsonToolResult(value: unknown) {
   return {
@@ -90,7 +91,11 @@ export function registerShellTools(
           background: args.background,
           callWaitTimeoutMs: args.callWaitTimeoutMs,
           hardTimeoutMs: args.hardTimeoutMs,
-          env: args.env
+          env: args.env,
+          sandboxMounts: visibleRoots(context.config, context.subject).map((root) => ({
+            hostPath: root.realPath,
+            containerPath: root.realPath
+          }))
         });
         return success(session, { sessionId: session.id });
       })

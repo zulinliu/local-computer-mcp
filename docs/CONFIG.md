@@ -76,6 +76,16 @@ Override with `--config <path>`.
   "process": {
     "allowExternalKill": false
   },
+  "sandbox": {
+    "enabled": false,
+    "provider": "none",
+    "image": "",
+    "network": "none",
+    "memory": "512m",
+    "cpus": 1,
+    "pidsLimit": 128,
+    "extraArgs": []
+  },
   "auth": {
     "mode": "none",
     "subjects": [],
@@ -185,4 +195,5 @@ Token files and subject configuration are loaded once at startup. Rotating a tok
 - Rate limits are fixed windows keyed by subject and tool; `toolOverrides` can tighten or loosen an individual tool.
 - `commandPolicy` applies JavaScript regular expressions to shell `command`, or space-joined `argv`, at session start; `allowPatterns` becomes an allowlist when nonempty. It does not parse later `shell_write` stdin, so interactive shells bypass command review.
 - `commandApproval.enabled` requires every `shell_start` command/argv to match a local approval record. `approvals.json` entries contain `subjectId`, the SHA-256 `commandDigest`, and `approvedAt`; records expire after `maxAgeMs`. This is a local-operator control and does not make `shell_write` stdin safe.
+- `sandbox.enabled` wraps `shell_start` in Docker or Podman with all subject-visible roots mounted at their original absolute paths. Search and direct filesystem tools remain outside the container. Install `docker` or `podman` separately and choose an image containing the configured shell. `extraArgs` is trusted local configuration; avoid `--privileged` unless explicitly accepted.
 - Authenticated HTTP sessions are bound to one subject; reusing that MCP session with another subject is rejected.

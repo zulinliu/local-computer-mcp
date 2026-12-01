@@ -98,9 +98,9 @@ Status: M7.1 implemented locally and covered by Linux regression.
 - authenticated MCP HTTP session pinning.
 - doctor auth validation.
 - command approval records with subject, SHA-256 digest, and expiry.
+- optional Docker/Podman shell sandbox with root mounts and resource/network limits.
 
 Remaining M7 work:
 
-- OS sandbox execution.
 - OS-identity delegation where practical.
 - stronger remote-specific profiles and secret redaction review.

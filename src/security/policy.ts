@@ -247,6 +247,10 @@ export function validateSecurityConfig(config: AppConfig): void {
       }
     }
   }
+  if (config.sandbox.enabled) {
+    if (config.sandbox.provider === "none") throw new AppError("CONFIG_INVALID", "sandbox.provider is required when enabled");
+    if (!config.sandbox.image) throw new AppError("CONFIG_INVALID", "sandbox.image is required when enabled");
+  }
 }
 
 export function visibleRoots(config: AppConfig, subject: Subject): ResolvedRoot[] {
