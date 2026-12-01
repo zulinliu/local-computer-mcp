@@ -168,7 +168,7 @@ async function main(): Promise<void> {
       };
       requireCloudflared();
       process.stderr.write(
-        `WARNING: Starting a public unauthenticated MCP server. It can read/write files and execute shell commands.\n`
+        `WARNING: Starting a publicly reachable MCP server. Authentication is required, but configured commands can read/write files and execute shell commands.\n`
       );
     }
     if (bindRisk.acceptedBy) {
@@ -178,7 +178,7 @@ async function main(): Promise<void> {
         acceptedAt: bindRisk.acceptedAt
       };
       process.stderr.write(
-        `WARNING: Binding HTTP to ${host} exposes local filesystem and shell tools without authentication.\n`
+        `WARNING: Binding HTTP to ${host} makes authenticated filesystem and shell tools reachable beyond loopback.\n`
       );
     }
     const managers = createManagers(config);

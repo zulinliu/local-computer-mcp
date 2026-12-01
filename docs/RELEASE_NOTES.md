@@ -56,8 +56,9 @@ Any tool addition, removal, argument change, annotation change, or result-shape 
 - HTTP bearer tokens support inline subjects or a separate JSON token file.
 - Cloudflare Access JWTs verify signature, issuer, audience, and configured identity mapping.
 - Subjects have scopes and optional configured-root subsets.
-- Shell/search sessions are isolated by subject; rate limits and shell command policies are enforced before execution.
+- Shell/search sessions are isolated by subject; rate limits are enforced before execution. Shell command policy is evaluated at `shell_start`, not for later `shell_write` stdin.
 - This is still not an OS sandbox; commands inherit the server process's OS permissions.
+- Interactive shells started with a permitted command can execute policy-unreviewed stdin text.
 
 ## Known limitations
 

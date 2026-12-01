@@ -178,5 +178,5 @@ Token files and subject configuration are loaded once at startup. Rotating a tok
 - A subject may restrict the configured root names it can access. Path checks run before filesystem execution and before shell/search session creation.
 - Shell and search sessions are owned by the authenticated subject. Another subject cannot list, read, write, stop, or kill them.
 - Rate limits are fixed windows keyed by subject and tool; `toolOverrides` can tighten or loosen an individual tool.
-- `commandPolicy` applies JavaScript regular expressions to shell `command`, or space-joined `argv`; `allowPatterns` becomes an allowlist when nonempty.
+- `commandPolicy` applies JavaScript regular expressions to shell `command`, or space-joined `argv`, at session start; `allowPatterns` becomes an allowlist when nonempty. It does not parse later `shell_write` stdin, so interactive shells bypass command review.
 - Authenticated HTTP sessions are bound to one subject; reusing that MCP session with another subject is rejected.
