@@ -55,11 +55,18 @@ Status: implemented on Linux for transport and lifecycle.
 - explicit insecure-public risk gate.
 - cloudflared lifecycle cleanup.
 
+Completed Linux runtime validation:
+
+- named Tunnel with a real DNS hostname.
+- authenticated bearer HTTP through the named Tunnel.
+- Claude Code local stdio and remote HTTP MCP tool calls.
+- tunnel-process disconnect/reconnect smoke.
+- origin-server disconnect/restart smoke.
+
 Remaining M4 work:
 
 - macOS and Windows remote regression.
-- repeated Cloudflare edge DNS/disconnect/reconnect tests.
-- named Tunnel manual smoke tests with real hostnames.
+- longer multi-edge disconnect/reconnect soak tests.
 
 ## Milestone M5 - Platform polish
 
@@ -83,7 +90,7 @@ Status: release candidate implemented locally.
 - frozen tool-name/annotation regression.
 - release notes and known limitations.
 
-The remaining M6 operational gate is remote CI execution on macOS/Windows. Local Linux checks pass through `npm run release:check`.
+The M6 operational gate passed on GitHub Actions for Ubuntu, macOS Intel, and Windows with Node.js 22 and 24.
 
 ## Milestone M7 - Security hardening
 
@@ -104,5 +111,4 @@ Status: M7.1-M7.4 implemented locally and covered by Linux regression.
 
 Runtime validation deferred to the final CI/remote phase:
 
-- macOS and Windows CI.
 - Docker/Podman runtime smoke tests on a machine with a container runtime.

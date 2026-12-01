@@ -8,6 +8,7 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 
 - Apache-2.0 open-source governance, contribution, support, security policy, conduct, and issue/PR templates.
 - Dependabot updates for npm dependencies and GitHub Actions.
+- Named Tunnel runtime validation and Claude Code local/remote MCP smoke report.
 
 ### Fixed
 

@@ -55,6 +55,39 @@ node dist/cli.js serve --host 0.0.0.0 --port 8787 \
 
 The bind/Tunnel risk gate and authenticated subject model are both required. They do not replace an OS-level sandbox.
 
+## Named Tunnel
+
+Named Tunnels are managed with your Cloudflare account and `cloudflared`; this server does not create DNS records or read Cloudflare credentials.
+
+Authenticate once:
+
+```bash
+cloudflared tunnel login
+cloudflared tunnel create local-computer-mcp
+cloudflared tunnel route dns local-computer-mcp mcp.example.com
+```
+
+Create a local ingress file:
+
+```yaml
+tunnel: <tunnel-id>
+credentials-file: /absolute/path/to/<tunnel-id>.json
+protocol: http2
+ingress:
+  - hostname: mcp.example.com
+    service: http://127.0.0.1:8787
+  - service: http_status:404
+```
+
+Start the authenticated MCP server and tunnel separately:
+
+```bash
+node dist/cli.js serve --host 127.0.0.1 --port 8787
+cloudflared --protocol http2 tunnel --config /absolute/path/to/ingress.yml run local-computer-mcp
+```
+
+Keep the tunnel credentials and bearer token files private. Prefer a one-off tunnel and token for debugging; delete the tunnel after testing.
+
 ## Platform notes
 
 ### Linux
