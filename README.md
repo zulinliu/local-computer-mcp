@@ -2,7 +2,7 @@
 
 `local-computer-mcp` is a cross-platform MCP server for controlled local computer access: filesystem inspection/editing, ripgrep-backed search, shell sessions, process inspection, and Cloudflare quick Tunnel debugging.
 
-> Status: early implementation baseline. The first commit targets M0-M3 plus stdio; HTTP/Tunnel integration is intentionally behind explicit CLI gates.
+> Status: early implementation baseline. M0-M4 are implemented on Linux, including stdio, Streamable HTTP, and quick Tunnel gates. Cross-platform polish and production security remain pending.
 
 ## Requirements
 

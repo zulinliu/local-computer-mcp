@@ -3,11 +3,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { AuditLogger } from "./audit/auditLogger.js";
 import { registerFilesystemTools, type ServerContext } from "./fs/fsTools.js";
 import { registerSearchTools } from "./search/searchTools.js";
 import { SearchManager } from "./search/searchManager.js";
 import { ShellManager } from "./shell/shellManager.js";
+import { registerShellTools } from "./shell/shellTools.js";
 import { registerSystemTools } from "./system/systemTools.js";
 import type { AppConfig } from "./config/loader.js";
 
@@ -29,6 +31,7 @@ function createMcpServer(context: ServerContext, managers: Managers): McpServer 
     { capabilities: { tools: {} } }
   );
   registerFilesystemTools(server, context);
+  registerShellTools(server, context, managers.shell);
   registerSearchTools(server, context, managers.search);
   registerSystemTools(server, context, managers.shell, managers.search);
   return server;
@@ -61,12 +64,17 @@ export async function runHttpServer(
   config: AppConfig,
   managers: Managers,
   options: { host: string; port: number }
-): Promise<void> {
+): Promise<{ port: number; close: () => Promise<void>; closed: Promise<void> }> {
   const { default: http } = await import("node:http");
   const sessions = new Map<string, HttpServerSession>();
   const httpServer = http.createServer(async (request, response) => {
     try {
-      if (!request.url || new URL(request.url, "http://localhost").pathname !== "/mcp") {
+      const pathname = request.url ? new URL(request.url, "http://localhost").pathname : "";
+      if (pathname === "/healthz") {
+        response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true }));
+        return;
+      }
+      if (pathname !== "/mcp") {
         response.writeHead(404).end();
         return;
       }
@@ -146,13 +154,29 @@ export async function runHttpServer(
     socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
   });
 
-  await new Promise<void>((resolve, reject) => {
+  const address = await new Promise<AddressInfo>((resolve, reject) => {
     httpServer.once("error", reject);
-    httpServer.listen(options.port, options.host, () => resolve());
+    httpServer.listen(options.port, options.host, () => {
+      const listenAddress = httpServer.address();
+      if (listenAddress && typeof listenAddress === "object") resolve(listenAddress);
+      else reject(new Error("HTTP server has no listen address"));
+    });
+  });
+  const port = address.port;
+  const closed = new Promise<void>((resolve) => {
+    httpServer.once("close", resolve);
   });
   process.stderr.write(
-    `local-computer-mcp HTTP listening on http://${options.host}:${options.port}/mcp (${process.pid})\n`
+    `local-computer-mcp HTTP listening on http://${options.host}:${port}/mcp (${process.pid})\n`
   );
+  return {
+    port,
+    closed,
+    close: async () => {
+      for (const session of sessions.values()) await session.transport.close().catch(() => {});
+      await new Promise<void>((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
+    }
+  };
 }
 
 async function readBody(request: IncomingMessage): Promise<string> {

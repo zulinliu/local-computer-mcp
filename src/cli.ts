@@ -146,18 +146,21 @@ async function main(): Promise<void> {
       await httpPromise;
       return;
     }
-    await httpPromise;
+    const httpServer = await httpPromise;
     const tunnel = await startQuickTunnel(port);
+    const tunnelChild = tunnel.child;
+    void httpServer.closed.then(() => tunnelChild.kill("SIGTERM")).catch(() => {});
     process.stderr.write(`Remote insecure MCP URL: ${tunnel.url}\n`);
     process.stderr.write(`Risk accepted by: ${options.riskAcceptedBy}\n`);
     await new Promise<void>((resolve) => {
       const close = (): void => {
-        tunnel.child.kill("SIGTERM");
+        tunnelChild.kill("SIGTERM");
         resolve();
       };
       process.once("SIGINT", close);
       process.once("SIGTERM", close);
-      tunnel.child.once("close", () => resolve());
+      tunnelChild.once("close", () => resolve());
+      void httpServer.closed.then(() => resolve());
     });
     return;
   }
