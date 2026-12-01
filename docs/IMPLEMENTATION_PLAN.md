@@ -106,8 +106,3 @@ Runtime validation deferred to the final CI/remote phase:
 
 - macOS and Windows CI.
 - Docker/Podman runtime smoke tests on a machine with a container runtime.
-
-Remaining M7 work:
-
-- OS-identity delegation where practical.
-- stronger remote-specific profiles and secret redaction review.
