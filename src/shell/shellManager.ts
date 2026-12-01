@@ -233,7 +233,26 @@ export class ShellManager {
         await this.runHelper("taskkill", ["/PID", String(session.pid), "/T", "/F"]);
       } else {
         process.kill(-session.pid, signal);
+        if (signal === "SIGTERM") {
+          const exited = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(false), this.config.shell.killGraceMs);
+            session.child?.once("close", () => {
+              clearTimeout(timer);
+              resolve(true);
+            });
+          });
+          if (!exited && session.status === "running") {
+            process.kill(-session.pid, "SIGKILL");
+          }
+        }
       }
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 2000);
+        session.child?.once("close", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
     } catch (error) {
       if (session.status === "running") {
         throw new AppError("PROCESS_KILL_FAILED", `Failed to terminate shell session ${sessionId}`, error);

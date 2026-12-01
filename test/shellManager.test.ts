@@ -1,0 +1,30 @@
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config/loader.js";
+import { ShellManager } from "../src/shell/shellManager.js";
+
+describe("shell process termination", () => {
+  it("escalates an ignored SIGTERM to SIGKILL on POSIX", async () => {
+    if (process.platform === "win32") return;
+    const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-shell-"));
+    const workspace = path.join(directory, "workspace");
+    await mkdir(workspace, { recursive: true });
+    await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
+      roots: [{ name: "work", path: workspace, mode: "rw" }]
+    }));
+    const config = await loadConfig(path.join(directory, "config.jsonc"));
+    const manager = new ShellManager(config);
+    const session = await manager.start({
+      cwd: workspace,
+      command: "trap '' TERM; while :; do sleep 1; done",
+      background: true
+    });
+    const started = Date.now();
+    await manager.killSession(session.id);
+    const duration = Date.now() - started;
+    expect(duration).toBeLessThan(config.shell.killGraceMs + 2000);
+    expect(manager.get(session.id).status).not.toBe("running");
+  });
+});
