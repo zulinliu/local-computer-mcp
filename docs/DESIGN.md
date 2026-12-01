@@ -265,7 +265,7 @@ cloudflared tunnel --url http://127.0.0.1:<port>
 
 The server parses the ephemeral `trycloudflare.com` URL from `cloudflared` output. Quick Tunnel has no MCP authentication.
 
-Remote risk mode requires:
+Quick Tunnel risk mode requires:
 
 ```text
 --allow-public-insecure-tunnel
@@ -273,6 +273,8 @@ Remote risk mode requires:
 ```
 
 Any non-loopback HTTP bind also requires this gate. Named Tunnel cannot be automatically identified by the server; documentation therefore treats user-managed named Tunnel traffic as remote exposure.
+
+The current gate is CLI-only. A config entry records diagnostics after acceptance, but config alone never enables public exposure.
 
 `cloudflared` is not downloaded automatically. When server or tunnel exits, associated child processes are cleaned up.
 

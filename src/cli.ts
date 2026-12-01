@@ -76,13 +76,37 @@ function requireValue(argv: string[], index: number, option: string): string {
   return value;
 }
 
-function assertLoopback(host: string): void {
+function assertHttpBindRisk(
+  host: string,
+  options: CliOptions
+): { acceptedBy: string; acceptedAt: string } {
   const normalized = host.toLowerCase();
-  if (["127.0.0.1", "::1", "localhost"].includes(normalized)) return;
-  throw new AppError(
-    "REMOTE_INSECURE_NOT_ACCEPTED",
-    "Only loopback HTTP binds are allowed without remote risk acceptance; use tunnel mode and its explicit flags"
-  );
+  if (["127.0.0.1", "::1", "localhost"].includes(normalized)) {
+    return { acceptedBy: "", acceptedAt: "" };
+  }
+  if (!options.allowPublicInsecureTunnel || !options.riskAcceptedBy) {
+    throw new AppError(
+      "REMOTE_INSECURE_NOT_ACCEPTED",
+      "Non-loopback HTTP bind requires --allow-public-insecure-tunnel and --risk-accepted-by <name>"
+    );
+  }
+  return {
+    acceptedBy: options.riskAcceptedBy,
+    acceptedAt: new Date().toISOString()
+  };
+}
+
+function requireTunnelRisk(options: CliOptions): { acceptedBy: string; acceptedAt: string } {
+  if (!options.allowPublicInsecureTunnel || !options.riskAcceptedBy) {
+    throw new AppError(
+      "REMOTE_INSECURE_NOT_ACCEPTED",
+      "Public unauthenticated debugging requires --allow-public-insecure-tunnel and --risk-accepted-by <name>"
+    );
+  }
+  return {
+    acceptedBy: options.riskAcceptedBy!,
+    acceptedAt: new Date().toISOString()
+  };
 }
 
 async function main(): Promise<void> {
@@ -126,18 +150,28 @@ async function main(): Promise<void> {
   if (command === "serve" || command === "tunnel") {
     const host = options.host ?? "127.0.0.1";
     const port = options.port ?? 8787;
-    assertLoopback(host);
+    const bindRisk = assertHttpBindRisk(host, options);
     if (command === "tunnel") {
       if (!options.quick) throw new AppError("CONFIG_INVALID", "tunnel currently supports only --quick");
-      if (!options.allowPublicInsecureTunnel || !options.riskAcceptedBy) {
-        throw new AppError(
-          "REMOTE_INSECURE_NOT_ACCEPTED",
-          "Public unauthenticated debugging requires --allow-public-insecure-tunnel and --risk-accepted-by <name>"
-        );
-      }
+      const tunnelRisk = requireTunnelRisk(options);
+      config.remoteInsecure = {
+        allowPublic: true,
+        acceptedBy: tunnelRisk.acceptedBy,
+        acceptedAt: tunnelRisk.acceptedAt
+      };
       requireCloudflared();
       process.stderr.write(
         `WARNING: Starting a public unauthenticated MCP server. It can read/write files and execute shell commands.\n`
+      );
+    }
+    if (bindRisk.acceptedBy) {
+      config.remoteInsecure = {
+        allowPublic: true,
+        acceptedBy: bindRisk.acceptedBy,
+        acceptedAt: bindRisk.acceptedAt
+      };
+      process.stderr.write(
+        `WARNING: Binding HTTP to ${host} exposes local filesystem and shell tools without authentication.\n`
       );
     }
     const managers = createManagers(config);
