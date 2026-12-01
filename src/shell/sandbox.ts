@@ -35,7 +35,11 @@ export function buildSandboxSpec(
     args.push("--user", `${process.getuid()}:${process.getgid()}`);
   }
   for (const mount of mounts) {
-    args.push("--volume", `${path.resolve(mount.hostPath)}:${path.resolve(mount.containerPath)}`);
+    const target = path.resolve(mount.containerPath);
+    args.push(
+      "--volume",
+      `${path.resolve(mount.hostPath)}:${target}${mount.readOnly ? ":ro" : ""}`
+    );
   }
   for (const [key, value] of Object.entries(env ?? {})) {
     args.push("--env", `${key}=${value}`);

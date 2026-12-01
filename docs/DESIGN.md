@@ -291,7 +291,7 @@ The command policy is an application-level guardrail evaluated when a shell/sear
 
 `commandApproval.enabled` adds a local-operator approval gate for every `shell_start` invocation. Approval records expose only a SHA-256 digest and bind subject id, command/argv boundaries, cwd, env, and wall-clock expiry in a local JSON file. Replaying the digest cannot approve a different invocation, and file edits take effect without restart. It still reviews only session startup, not subsequent stdin.
 
-Optional shell sandboxing runs only `shell_start` inside Docker/Podman. It mounts subject-visible roots at their configured absolute paths, pins the container working directory, uses a non-default network, CPU/memory/PID limits, and a POSIX host uid/gid where available. Search and filesystem tools continue to execute in the server process; sandboxing therefore narrows shell exposure but does not isolate every tool.
+Optional shell sandboxing runs only `shell_start` inside Docker/Podman. It mounts subject-visible roots at their configured absolute paths while preserving root modes, pins the container working directory, defaults to a non-default network, applies CPU/memory/PID limits, and uses a POSIX host uid/gid where available. Search and filesystem tools continue to execute in the server process; sandboxing therefore narrows shell exposure but does not isolate every tool.
 
 ## Original deferred-security notes
 

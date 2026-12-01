@@ -53,6 +53,7 @@ export interface ShellSpawnSpec {
 export interface SandboxMount {
   hostPath: string;
   containerPath: string;
+  readOnly?: boolean;
 }
 
 export interface SandboxSpec {

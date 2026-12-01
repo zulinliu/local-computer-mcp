@@ -11,6 +11,8 @@ describe("shell sandbox", () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-sandbox-"));
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
+    const readOnlyWorkspace = path.join(directory, "read-only");
+    await mkdir(readOnlyWorkspace);
     await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
       roots: [{ name: "work", path: workspace, mode: "rw" }],
       sandbox: {
@@ -45,5 +47,21 @@ describe("shell sandbox", () => {
       "local-mcp-test-image"
     ]));
     expect(sandbox.args.at(-1)).toBe("printf sandbox");
+
+    const boundedSandbox = buildSandboxSpec(
+      config,
+      shell,
+      [
+        { hostPath: workspace, containerPath: workspace },
+        { hostPath: readOnlyWorkspace, containerPath: readOnlyWorkspace, readOnly: true }
+      ],
+      workspace,
+      "test-id",
+      undefined
+    );
+    expect(boundedSandbox.args).toEqual(expect.arrayContaining([
+      "--volume", `${workspace}:${workspace}`,
+      "--volume", `${readOnlyWorkspace}:${readOnlyWorkspace}:ro`
+    ]));
   });
 });

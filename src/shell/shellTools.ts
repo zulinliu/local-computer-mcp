@@ -94,7 +94,8 @@ export function registerShellTools(
           env: args.env,
           sandboxMounts: visibleRoots(context.config, context.subject).map((root) => ({
             hostPath: root.realPath,
-            containerPath: root.realPath
+            containerPath: root.realPath,
+            readOnly: root.mode === "ro"
           }))
         });
         return success(session, { sessionId: session.id });
