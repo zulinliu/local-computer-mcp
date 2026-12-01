@@ -4,7 +4,15 @@
   "private": true,
   "description": "Cross-platform MCP server for controlled local filesystem, search, shell, and process access",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zulinliu/local-computer-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zulinliu/local-computer-mcp/issues"
+  },
+  "homepage": "https://github.com/zulinliu/local-computer-mcp#readme",
   "engines": {
     "node": ">=22.12"
   },
@@ -13,6 +21,7 @@
   },
   "files": [
     "dist",
+    "LICENSE",
     "README.md",
     "docs"
   ],

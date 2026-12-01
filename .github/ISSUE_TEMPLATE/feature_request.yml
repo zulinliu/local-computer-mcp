@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose a focused enhancement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Explain the user workflow or limitation, not only the desired implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe behavior, compatibility impact, and security/resource implications.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: List alternatives you considered.
+    validations:
+      required: false
+  - type: checkboxes
+    id: compatibility
+    attributes:
+      options:
+        - label: I understand that MCP tool names, schemas, annotations, and result shapes are compatibility-sensitive.
+          required: true
