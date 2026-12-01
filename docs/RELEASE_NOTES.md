@@ -68,7 +68,7 @@ Any tool addition, removal, argument change, annotation change, or result-shape 
 ## Known limitations
 
 - This is not a sandbox. Shell commands can access paths outside configured roots using normal OS user permissions.
-- There is no OAuth 2.1 authorization-code flow, approval workflow, OS-user delegation, or OS sandbox in 0.1.0.
+- There is no OAuth 2.1 authorization-code flow or per-subject OS-user delegation in 0.1.0. Optional local command approval and Docker/Podman shell sandboxing are available.
 - Static bearer-token rotation and config/token changes require restart.
 - Cloudflare quick Tunnel remains publicly reachable; subject authentication and scopes are required, but use only a deliberately granted workspace.
 - Allowed roots are static and local-config only. MCP Roots are ignored.

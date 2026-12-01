@@ -1,0 +1,17 @@
+name: Usage question
+description: Ask a support or configuration question
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Include the relevant redacted configuration shape and platform details.
+    validations:
+      required: true
+  - type: checkboxes
+    id: security
+    attributes:
+      options:
+        - label: This is not a security vulnerability.
+          required: true

@@ -289,21 +289,17 @@ Subjects are server-configured identities, not operating-system users. Stdio is 
 
 Per-subject quotas cap active shell and search sessions in addition to global manager limits. This prevents one authenticated identity from consuming the entire session pool. Filesystem/search tools and non-sandbox shells continue to run with the server process OS identity; container sandboxing maps the server's primary POSIX uid/gid, but does not perform per-HTTP-subject OS-user delegation.
 
-The command policy is an application-level guardrail evaluated when a shell/search session is started. It does not parse subsequent stdin written through `shell_write`; interactive shells can therefore execute stdin text that was not passed through policy. This limitation is the reason interactive-shell approval and OS sandboxing remain required later M7 work. Shell commands still inherit the server process's OS permissions. OS sandboxing, delegated OS users, approval workflows, and stronger remote profiles remain later M7 work.
+The command policy is an application-level guardrail evaluated when a shell/search session is started. It does not parse subsequent stdin written through `shell_write`; interactive shells can therefore execute stdin text that was not passed through policy. Optional command approval and container sandboxing narrow this risk, but shell commands still inherit the server process's OS permissions when sandboxing is disabled.
 
 `commandApproval.enabled` adds a local-operator approval gate for every `shell_start` invocation. Approval records expose only a SHA-256 digest and bind subject id, command/argv boundaries, cwd, env, and wall-clock expiry in a local JSON file. Replaying the digest cannot approve a different invocation, and file edits take effect without restart. It still reviews only session startup, not subsequent stdin.
 
 Optional shell sandboxing runs only `shell_start` inside Docker/Podman. It mounts subject-visible roots at their configured absolute paths while preserving root modes, pins the container working directory, defaults to a non-default network, applies CPU/memory/PID limits, and uses a POSIX host uid/gid where available. Search and filesystem tools continue to execute in the server process; sandboxing therefore narrows shell exposure but does not isolate every tool.
 
-## Original deferred-security notes
+## Hardening roadmap
 
-After functional completion and remote debugging tests pass, later milestones add:
+Remaining hardening work is:
 
 - OAuth 2.1 authorization-code support.
-- approval workflows.
-- Docker/VM sandbox execution.
-- stronger secret redaction.
-- filesystem access below OS user identity where practical.
-- remote-specific read-only or limited profiles.
-
-Security is intentionally not bundled into the first implementation phase to keep the functional surface testable, but accidental public exposure is blocked by explicit gates.
+- per-subject OS-user delegation where practical.
+- stronger redaction for arbitrary credentials embedded in command text.
+- richer remote-specific read-only or limited profiles.
