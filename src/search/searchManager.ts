@@ -71,20 +71,36 @@ export async function resolveRipgrep(config: AppConfig): Promise<ResolvedRipgrep
 
 export class SearchManager {
   private readonly sessions = new Map<string, InternalSearchSession>();
+  private readonly activeByOwner = new Map<string, number>();
+  private activeTotal = 0;
 
   constructor(private readonly config: AppConfig) {}
 
   async start(input: SearchInput): Promise<SearchSession> {
-    const ownedActive = [...this.sessions.values()].filter((session) => session.ownerId === input.ownerId).length;
+    const ownedActive = this.activeByOwner.get(input.ownerId) ?? 0;
     if (ownedActive >= this.config.security.maxActiveSearchSessionsPerSubject) {
       throw new AppError(
         "SEARCH_SESSION_LIMIT",
         `Active search session limit reached for subject: ${this.config.security.maxActiveSearchSessionsPerSubject}`
       );
     }
-    if (this.sessions.size >= this.config.search.maxActiveSessions) {
+    if (this.activeTotal >= this.config.search.maxActiveSessions) {
       throw new AppError("SEARCH_SESSION_LIMIT", `Active search session limit reached: ${this.config.search.maxActiveSessions}`);
     }
+    this.activeByOwner.set(input.ownerId, ownedActive + 1);
+    this.activeTotal += 1;
+    try {
+      return await this.startSession(input);
+    } catch (error) {
+      const owned = this.activeByOwner.get(input.ownerId) ?? 0;
+      if (owned <= 1) this.activeByOwner.delete(input.ownerId);
+      else this.activeByOwner.set(input.ownerId, owned - 1);
+      this.activeTotal -= 1;
+      throw error;
+    }
+  }
+
+  private async startSession(input: SearchInput): Promise<SearchSession> {
     const ripgrep = await resolveRipgrep(this.config);
     const access = await resolveAccessPath(this.config, input.path, { mustExist: true });
     const info = await fs.stat(access.realPath);
@@ -158,6 +174,10 @@ export class SearchManager {
       if (session.status === "running") session.status = "completed";
       session.exitCode = code;
       session.endedAt = Date.now();
+      const owned = this.activeByOwner.get(session.ownerId) ?? 0;
+      if (owned <= 1) this.activeByOwner.delete(session.ownerId);
+      else this.activeByOwner.set(session.ownerId, owned - 1);
+      this.activeTotal -= 1;
       void this.consumeLines(session, remainder ? [remainder] : []).catch(() => {});
     });
 

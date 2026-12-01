@@ -14,21 +14,22 @@ export interface AuditInput {
 }
 
 function redactString(value: string): string {
-  return value
+  const redacted = value
     .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "[REDACTED]")
     .replace(/AKIA[0-9A-Z]{16}/g, "[REDACTED]")
     .replace(/AIza[0-9A-Za-z_-]{30,}/g, "[REDACTED]")
     .replace(/xox[baprs]-[A-Za-z0-9-]{10,}/g, "[REDACTED]")
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@:\s]+:[^@\s]+@/gi, "$1[REDACTED]@")
-    .replace(/(sk-[A-Za-z0-9_-]{10,})/g, "[REDACTED]")
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/@:\s]+(?::[^@\s]+)?@/gi, "$1[REDACTED]@")
+    .replace(/(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{10,}/g, "[REDACTED]")
     .replace(/gh[pousr]_[A-Za-z0-9_]{10,}/g, "[REDACTED]")
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{10,}/gi, "Bearer [REDACTED]")
     .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?-----END [^-]*PRIVATE KEY-----/g, "[REDACTED]");
+  return redacted.length > 8192 ? `${redacted.slice(0, 8192)}...` : redacted;
 }
 
 export function redact(value: unknown, depth = 0): unknown {
   if (depth > 5) return "[DEPTH_LIMIT]";
-  if (typeof value === "string") return redactString(value.length > 8192 ? `${value.slice(0, 8192)}...` : value);
+  if (typeof value === "string") return redactString(value);
   if (Array.isArray(value)) return value.slice(0, 100).map((item) => redact(item, depth + 1));
   if (value && typeof value === "object") {
     const output: Record<string, unknown> = {};
