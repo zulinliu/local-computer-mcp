@@ -289,6 +289,8 @@ Subjects are server-configured identities, not operating-system users. Stdio is 
 
 The command policy is an application-level guardrail evaluated when a shell/search session is started. It does not parse subsequent stdin written through `shell_write`; interactive shells can therefore execute stdin text that was not passed through policy. This limitation is the reason interactive-shell approval and OS sandboxing remain required later M7 work. Shell commands still inherit the server process's OS permissions. OS sandboxing, delegated OS users, approval workflows, and stronger remote profiles remain later M7 work.
 
+`commandApproval.enabled` adds a local-operator approval gate for every `shell_start` command or argv invocation. The remote subject presents only a SHA-256 digest; approval records bind subject id, digest, and wall-clock expiry in a local JSON file. Replaying the digest cannot approve a different command, and file edits take effect without restart. It still reviews only session startup, not subsequent stdin.
+
 ## Original deferred-security notes
 
 After functional completion and remote debugging tests pass, later milestones add:

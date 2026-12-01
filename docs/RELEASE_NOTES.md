@@ -57,6 +57,7 @@ Any tool addition, removal, argument change, annotation change, or result-shape 
 - Cloudflare Access JWTs verify signature, issuer, audience, and configured identity mapping.
 - Subjects have scopes and optional configured-root subsets.
 - Shell/search sessions are isolated by subject; rate limits are enforced before execution. Shell command policy is evaluated at `shell_start`, not for later `shell_write` stdin.
+- Optional command approval binds each `shell_start` invocation to a local subject, SHA-256 digest, and expiry.
 - This is still not an OS sandbox; commands inherit the server process's OS permissions.
 - Interactive shells started with a permitted command can execute policy-unreviewed stdin text.
 

@@ -97,10 +97,10 @@ Status: M7.1 implemented locally and covered by Linux regression.
 - application-level command allow/deny policy.
 - authenticated MCP HTTP session pinning.
 - doctor auth validation.
+- command approval records with subject, SHA-256 digest, and expiry.
 
 Remaining M7 work:
 
-- approval workflows.
 - OS sandbox execution.
 - OS-identity delegation where practical.
 - stronger remote-specific profiles and secret redaction review.

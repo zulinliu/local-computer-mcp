@@ -106,6 +106,11 @@ Override with `--config <path>`.
       "allowPatterns": [],
       "denyPatterns": [],
       "maxPatternLength": 20000
+    },
+    "commandApproval": {
+      "enabled": false,
+      "approvalFile": "approvals.json",
+      "maxAgeMs": 86400000
     }
   },
   "audit": {
@@ -179,4 +184,5 @@ Token files and subject configuration are loaded once at startup. Rotating a tok
 - Shell and search sessions are owned by the authenticated subject. Another subject cannot list, read, write, stop, or kill them.
 - Rate limits are fixed windows keyed by subject and tool; `toolOverrides` can tighten or loosen an individual tool.
 - `commandPolicy` applies JavaScript regular expressions to shell `command`, or space-joined `argv`, at session start; `allowPatterns` becomes an allowlist when nonempty. It does not parse later `shell_write` stdin, so interactive shells bypass command review.
+- `commandApproval.enabled` requires every `shell_start` command/argv to match a local approval record. `approvals.json` entries contain `subjectId`, the SHA-256 `commandDigest`, and `approvedAt`; records expire after `maxAgeMs`. This is a local-operator control and does not make `shell_write` stdin safe.
 - Authenticated HTTP sessions are bound to one subject; reusing that MCP session with another subject is rejected.
