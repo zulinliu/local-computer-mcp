@@ -87,7 +87,7 @@ The remaining M6 operational gate is remote CI execution on macOS/Windows. Local
 
 ## Milestone M7 - Security hardening
 
-Status: M7.1 implemented locally and covered by Linux regression.
+Status: M7.1-M7.4 implemented locally and covered by Linux regression.
 
 - HTTP bearer and Cloudflare Access JWT authentication.
 - token audience and configured-subject mapping.
