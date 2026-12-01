@@ -14,7 +14,10 @@ describe("shell sandbox", () => {
     const readOnlyWorkspace = path.join(directory, "read-only");
     await mkdir(readOnlyWorkspace);
     await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
-      roots: [{ name: "work", path: workspace, mode: "rw" }],
+      roots: [
+        { name: "work", path: workspace, mode: "rw" },
+        { name: "readonly", path: readOnlyWorkspace, mode: "ro" }
+      ],
       sandbox: {
         enabled: true,
         provider: "docker",
@@ -25,6 +28,7 @@ describe("shell sandbox", () => {
     }));
     const config = await loadConfig(path.join(directory, "config.jsonc"));
     const resolvedWorkspace = config.roots[0]!.realPath;
+    const resolvedReadOnly = config.roots[1]!.realPath;
     const shell = buildShellSpawnSpec(
       { family: "bash", executable: "/bin/bash", source: "test" },
       "printf sandbox"
@@ -54,15 +58,15 @@ describe("shell sandbox", () => {
       shell,
       [
         { hostPath: resolvedWorkspace, containerPath: resolvedWorkspace },
-        { hostPath: path.resolve(readOnlyWorkspace), containerPath: path.resolve(readOnlyWorkspace), readOnly: true }
+        { hostPath: resolvedReadOnly, containerPath: resolvedReadOnly, readOnly: true }
       ],
-      workspace,
+      resolvedWorkspace,
       "test-id",
       undefined
     );
     expect(boundedSandbox.args).toEqual(expect.arrayContaining([
-      "--volume", `${workspace}:${workspace}`,
-      "--volume", `${path.resolve(readOnlyWorkspace)}:${path.resolve(readOnlyWorkspace)}:ro`
+      "--volume", `${resolvedWorkspace}:${resolvedWorkspace}`,
+      "--volume", `${resolvedReadOnly}:${resolvedReadOnly}:ro`
     ]));
   });
 });
