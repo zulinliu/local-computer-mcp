@@ -9,6 +9,34 @@ export const rootSchema = z.object({
   mode: z.enum(["ro", "rw"]).default("rw")
 });
 
+export const authModeSchema = z.enum(["none", "bearer", "cloudflare-access"]);
+
+export const scopeSchema = z.enum([
+  "fs:read",
+  "fs:write",
+  "search:run",
+  "shell:run",
+  "process:list",
+  "process:kill",
+  "diagnostics:read"
+]);
+
+export const subjectSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._@:-]*$/, "subject id must match [A-Za-z0-9][A-Za-z0-9._@:-]*"),
+  token: z.string().min(16).optional(),
+  scopes: z.array(scopeSchema).optional(),
+  roots: z.array(z.string()).optional()
+}).superRefine((subject, context) => {
+  const names = new Set(subject.scopes ?? []);
+  if (names.size !== (subject.scopes ?? []).length) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["scopes"], message: "Duplicate scope" });
+  }
+  const rootNames = new Set(subject.roots ?? []);
+  if (rootNames.size !== (subject.roots ?? []).length) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["roots"], message: "Duplicate root name" });
+  }
+});
+
 export const configSchema = z.object({
   server: z
     .object({
@@ -67,6 +95,43 @@ export const configSchema = z.object({
   process: z
     .object({
       allowExternalKill: z.boolean().default(false)
+    })
+    .prefault({}),
+  auth: z
+    .object({
+      mode: authModeSchema.default("none"),
+      subjects: z.array(subjectSchema).default([]),
+      tokenFile: z.string().default(""),
+      cloudflareAccess: z
+        .object({
+          teamDomain: z.string().default(""),
+          issuer: z.string().default(""),
+          audience: z.string().default(""),
+          jwksUri: z.string().default("")
+        })
+        .prefault({})
+    })
+    .prefault({}),
+  security: z
+    .object({
+      defaultScopes: z.array(scopeSchema).default([
+        "fs:read", "fs:write", "search:run", "shell:run",
+        "process:list", "process:kill", "diagnostics:read"
+      ]),
+      rateLimit: z
+        .object({
+          windowMs: positiveInt.default(60_000),
+          maxRequests: positiveInt.default(120),
+          toolOverrides: z.record(z.string(), positiveInt).default({})
+        })
+        .prefault({}),
+      commandPolicy: z
+        .object({
+          allowPatterns: z.array(z.string()).default([]),
+          denyPatterns: z.array(z.string()).default([]),
+          maxPatternLength: positiveInt.default(20_000)
+        })
+        .prefault({})
     })
     .prefault({}),
   audit: z

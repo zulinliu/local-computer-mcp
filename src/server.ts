@@ -6,6 +6,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { AuditLogger } from "./audit/auditLogger.js";
 import { registerFilesystemTools, type ServerContext } from "./fs/fsTools.js";
+import { authenticateHttpRequest, localSubject } from "./security/auth.js";
+import { SecurityPolicy, validateSecurityConfig } from "./security/policy.js";
 import { registerSearchTools } from "./search/searchTools.js";
 import { SearchManager } from "./search/searchManager.js";
 import { ShellManager } from "./shell/shellManager.js";
@@ -38,6 +40,7 @@ function createMcpServer(context: ServerContext, managers: Managers): McpServer 
 }
 
 export async function runStdioServer(config: AppConfig, managers: Managers): Promise<void> {
+  validateSecurityConfig(config);
   const context: ServerContext = {
     config,
     audit: new AuditLogger(
@@ -46,6 +49,8 @@ export async function runStdioServer(config: AppConfig, managers: Managers): Pro
       config.audit.maxFileSizeBytes,
       config.audit.maxFiles
     ),
+    policy: new SecurityPolicy(config),
+    subject: localSubject(config),
     transport: "stdio",
     mcpSessionId: "stdio"
   };
@@ -58,6 +63,7 @@ export async function runStdioServer(config: AppConfig, managers: Managers): Pro
 interface HttpServerSession {
   transport: StreamableHTTPServerTransport;
   server: McpServer;
+  subjectId: string;
 }
 
 export async function runHttpServer(
@@ -67,6 +73,14 @@ export async function runHttpServer(
 ): Promise<{ port: number; close: () => Promise<void>; closed: Promise<void> }> {
   const { default: http } = await import("node:http");
   const sessions = new Map<string, HttpServerSession>();
+  const policy = new SecurityPolicy(config);
+  validateSecurityConfig(config);
+  const sendUnauthorized = (response: ServerResponse, message: string): void => {
+    response.writeHead(401, {
+      "content-type": "application/json",
+      ...(config.auth.mode === "bearer" ? { "www-authenticate": "Bearer" } : {})
+    }).end(JSON.stringify({ error: message }));
+  };
   const httpServer = http.createServer(async (request, response) => {
     try {
       const pathname = request.url ? new URL(request.url, "http://localhost").pathname : "";
@@ -76,6 +90,13 @@ export async function runHttpServer(
       }
       if (pathname !== "/mcp") {
         response.writeHead(404).end();
+        return;
+      }
+      let subject;
+      try {
+        subject = await authenticateHttpRequest(config, request);
+      } catch {
+        sendUnauthorized(response, "authentication required");
         return;
       }
       const sessionId = request.headers["mcp-session-id"];
@@ -96,6 +117,10 @@ export async function runHttpServer(
         const message = parsedBody as { method?: string; id?: unknown; params?: { _meta?: { progressToken?: unknown } } };
         const existing = sessionIdValue ? sessions.get(sessionIdValue) : undefined;
         if (existing) {
+          if (existing.subjectId !== subject.id) {
+            sendUnauthorized(response, "authentication required");
+            return;
+          }
           await existing.transport.handleRequest(request, response, parsedBody);
           return;
         }
@@ -112,6 +137,8 @@ export async function runHttpServer(
         const context: ServerContext = {
           config,
           audit,
+          policy,
+          subject,
           transport: "http",
           mcpSessionId: "pending"
         };
@@ -120,7 +147,7 @@ export async function runHttpServer(
           sessionIdGenerator: () => randomUUID(),
           onsessioninitialized: (newSessionId) => {
             context.mcpSessionId = newSessionId;
-            sessions.set(newSessionId, { transport, server });
+            sessions.set(newSessionId, { transport, server, subjectId: subject.id });
             process.stderr.write(`local-computer-mcp HTTP session initialized: ${newSessionId}\n`);
           }
         });
@@ -138,6 +165,10 @@ export async function runHttpServer(
         return;
       }
       const session = sessions.get(sessionIdValue)!;
+      if (session.subjectId !== subject.id) {
+        sendUnauthorized(response, "authentication required");
+        return;
+      }
       if (request.method === "GET" || request.method === "DELETE") {
         await session.transport.handleRequest(request, response);
         return;

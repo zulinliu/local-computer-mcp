@@ -1,5 +1,20 @@
 export type RootMode = "ro" | "rw";
 
+export type ToolScope =
+  | "fs:read"
+  | "fs:write"
+  | "search:run"
+  | "shell:run"
+  | "process:list"
+  | "process:kill"
+  | "diagnostics:read";
+
+export interface Subject {
+  id: string;
+  scopes: ToolScope[];
+  roots?: string[];
+}
+
 export interface ResolvedRoot {
   name: string;
   requestedPath: string;

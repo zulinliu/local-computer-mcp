@@ -6,6 +6,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { errorMessage } from "../utils/errors.js";
 import { failure, success } from "../utils/result.js";
+import type { SecurityPolicy } from "../security/policy.js";
+import { visibleRoots } from "../security/policy.js";
 import { resolveExecutable, isWindows } from "../utils/fsPaths.js";
 import { resolveRipgrep, type SearchManager } from "../search/searchManager.js";
 import { resolveShell } from "../shell/shellResolver.js";
@@ -24,11 +26,28 @@ function jsonToolResult(value: unknown) {
 
 async function audited(context: ServerContext, tool: string, args: unknown, callback: () => Promise<ToolResultData>) {
   const started = Date.now();
-  const result = await callback().catch((error) => failure(errorMessage(error)));
+  let result;
+  try {
+    context.policy.assertToolAllowed(context.subject, tool, args);
+    result = await callback();
+  } catch (error) {
+    void context.audit.write({
+      transport: context.transport,
+      tool,
+      args,
+      subjectId: context.subject.id,
+      decision: "error",
+      durationMs: Date.now() - started,
+      result: { message: errorMessage(error) },
+      sessionId: context.mcpSessionId ?? null
+    });
+    return jsonToolResult(failure(error));
+  }
   await context.audit.write({
     transport: context.transport,
     tool,
     args,
+    subjectId: context.subject.id,
     decision: result.ok ? "allow" : "deny",
     durationMs: Date.now() - started,
     result: result.error ? { code: result.error.code } : { ok: true },
@@ -90,7 +109,7 @@ export function registerSystemTools(
           accountShell: shell.accountShell,
           resolvedShell: shell.selection,
           availableShells: shell.available,
-          roots: context.config.roots,
+          roots: visibleRoots(context.config, context.subject),
           ripgrep,
           cloudflared: cloudflared ? { path: cloudflared, source: "PATH" } : null,
           shellSpool: await shellManager.spoolUsage(),
@@ -147,10 +166,10 @@ export function registerSystemTools(
       audited(context, "process_kill", args, async () => {
         const signal = (args.signal ?? "SIGTERM") as NodeJS.Signals;
         if (args.sessionId) {
-          return success(await shellManager.killSession(args.sessionId, signal), { sessionId: args.sessionId });
+          return success(await shellManager.killSession(args.sessionId, signal, context.subject.id), { sessionId: args.sessionId });
         }
         if (args.pid !== undefined) {
-          await shellManager.killExternal(args.pid, signal);
+          await shellManager.killExternal(args.pid, signal, context.subject.id);
           return success({ pid: args.pid, killed: true }, { sessionId: null });
         }
         throw new Error("Either sessionId or pid is required");

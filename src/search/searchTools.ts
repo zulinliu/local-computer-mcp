@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { errorMessage } from "../utils/errors.js";
 import { failure, success } from "../utils/result.js";
+import type { SecurityPolicy } from "../security/policy.js";
 import type { ServerContext } from "../fs/fsTools.js";
 import type { SearchManager } from "./searchManager.js";
 import type { ToolResultData } from "../types.js";
@@ -15,11 +16,28 @@ function jsonToolResult(value: unknown) {
 
 async function audited(context: ServerContext, tool: string, args: unknown, callback: () => Promise<ToolResultData>) {
   const started = Date.now();
-  const result = await callback().catch((error) => failure(errorMessage(error)));
+  let result;
+  try {
+    context.policy.assertToolAllowed(context.subject, tool, args);
+    result = await callback();
+  } catch (error) {
+    void context.audit.write({
+      transport: context.transport,
+      tool,
+      args,
+      subjectId: context.subject.id,
+      decision: "error",
+      durationMs: Date.now() - started,
+      result: { message: errorMessage(error) },
+      sessionId: context.mcpSessionId ?? null
+    });
+    return jsonToolResult(failure(error));
+  }
   await context.audit.write({
     transport: context.transport,
     tool,
     args,
+    subjectId: context.subject.id,
     decision: result.ok ? "allow" : "deny",
     durationMs: Date.now() - started,
     result: result.error ? { code: result.error.code } : { ok: true },
@@ -58,6 +76,7 @@ export function registerSearchTools(
           throw new Error("pattern is required for content search");
         }
         const session = await searchManager.start({
+          ownerId: context.subject.id,
           path: args.path,
           type: args.type,
           pattern: args.pattern,
@@ -89,6 +108,7 @@ export function registerSearchTools(
       audited(context, "search_more", args, async () => {
         const result = await searchManager.read(
           args.sessionId,
+          context.subject.id,
           args.cursor ? Number(args.cursor) : 0,
           args.maxResults ?? context.config.search.defaultMaxResults
         );
@@ -109,7 +129,7 @@ export function registerSearchTools(
     },
     async (args) =>
       audited(context, "search_stop", args, async () =>
-        success(searchManager.stop(args.sessionId), { sessionId: args.sessionId })
+        success(searchManager.stop(args.sessionId, context.subject.id), { sessionId: args.sessionId })
       )
   );
 }

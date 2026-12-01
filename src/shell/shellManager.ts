@@ -11,6 +11,7 @@ import type { ShellSelection, ShellSpawnSpec } from "../types.js";
 
 export interface ShellSession {
   id: string;
+  ownerId: string;
   status: "running" | "completed" | "timeout" | "killed" | "error";
   command: string;
   argv?: string[];
@@ -34,6 +35,7 @@ interface InternalShellSession extends ShellSession {
 }
 
 export interface ShellStartInput {
+  ownerId: string;
   cwd: string;
   command?: string;
   argv?: string[];
@@ -123,6 +125,7 @@ export class ShellManager {
     await fs.writeFile(spoolPath, "", { mode: 0o600 });
     const session: InternalShellSession = {
       id,
+      ownerId: input.ownerId,
       status: "running",
       command: displayCommand,
       argv: input.argv ?? undefined,
@@ -201,16 +204,18 @@ export class ShellManager {
     return this.publicSession(session);
   }
 
-  get(sessionId: string): ShellSession {
-    return this.publicSession(this.internal(sessionId));
+  get(sessionId: string, ownerId: string): ShellSession {
+    return this.publicSession(this.internal(sessionId, ownerId));
   }
 
-  list(): ShellSession[] {
-    return [...this.active.values(), ...this.completed.values()].map((session) => this.publicSession(session));
+  list(ownerId: string): ShellSession[] {
+    return [...this.active.values(), ...this.completed.values()]
+      .filter((session) => session.ownerId === ownerId)
+      .map((session) => this.publicSession(session));
   }
 
-  async write(sessionId: string, input: string): Promise<ShellSession> {
-    const session = this.internal(sessionId);
+  async write(sessionId: string, ownerId: string, input: string): Promise<ShellSession> {
+    const session = this.internal(sessionId, ownerId);
     if (!session.child?.stdin || session.child.stdin.destroyed) {
       throw new AppError("SHELL_SESSION_NOT_FOUND", `Shell stdin is closed: ${sessionId}`);
     }
@@ -226,8 +231,8 @@ export class ShellManager {
     return this.publicSession(session);
   }
 
-  async killSession(sessionId: string, signal: NodeJS.Signals = "SIGTERM"): Promise<ShellSession> {
-    const session = this.internal(sessionId);
+  async killSession(sessionId: string, signal: NodeJS.Signals = "SIGTERM", ownerId?: string): Promise<ShellSession> {
+    const session = this.internal(sessionId, ownerId);
     if (session.status !== "running" || !session.child || session.pid === null) return this.publicSession(session);
     try {
       if (process.platform === "win32") {
@@ -262,14 +267,15 @@ export class ShellManager {
     return this.publicSession(session);
   }
 
-  async killExternal(pid: number, signal: NodeJS.Signals = "SIGTERM"): Promise<void> {
+  async killExternal(pid: number, signal: NodeJS.Signals = "SIGTERM", ownerId?: string): Promise<void> {
     if (!this.config.process.allowExternalKill) {
       throw new AppError("EXTERNAL_KILL_DISABLED", "process.allowExternalKill is false");
     }
     if (!Number.isSafeInteger(pid) || pid <= 1) {
       throw new AppError("PROCESS_NOT_FOUND", "Invalid external PID");
     }
-    const owned = [...this.active.values(), ...this.completed.values()].find((session) => session.pid === pid);
+    const owned = [...this.active.values(), ...this.completed.values()]
+      .find((session) => session.pid === pid && (ownerId === undefined || session.ownerId === ownerId));
     if (owned) return void (await this.killSession(owned.id, signal));
     try {
       if (process.platform === "win32") await this.runHelper("taskkill", ["/PID", String(pid), "/T", "/F"]);
@@ -281,10 +287,11 @@ export class ShellManager {
 
   async read(
     sessionId: string,
+    ownerId: string,
     cursor = 0,
     maxLines = this.config.shell.readDefaultLines
   ): Promise<{ session: ShellSession; events: SpawnEvent[]; nextCursor: string | null; truncated: boolean }> {
-    const session = this.internal(sessionId);
+    const session = this.internal(sessionId, ownerId);
     const offset = Math.max(0, cursor);
     const bytesToRead = Math.min(session.spoolBytes - offset, 4 * 1024 * 1024);
     if (bytesToRead <= 0) {
@@ -320,9 +327,12 @@ export class ShellManager {
     return { bytes, limit: this.config.shell.globalSpoolBytes };
   }
 
-  private internal(sessionId: string): InternalShellSession {
+  private internal(sessionId: string, ownerId?: string): InternalShellSession {
     const session = this.active.get(sessionId) ?? this.completed.get(sessionId);
     if (!session) throw new AppError("SHELL_SESSION_NOT_FOUND", `Shell session not found: ${sessionId}`);
+    if (ownerId !== undefined && session.ownerId !== ownerId) {
+      throw new AppError("SHELL_SESSION_NOT_FOUND", `Shell session not found: ${sessionId}`);
+    }
     return session;
   }
 

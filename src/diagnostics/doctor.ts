@@ -5,6 +5,7 @@ import { AppError, errorMessage } from "../utils/errors.js";
 import { resolveExecutable, isWindows } from "../utils/fsPaths.js";
 import { resolveRipgrep } from "../search/searchManager.js";
 import { resolveShell } from "../shell/shellResolver.js";
+import { validateSecurityConfig } from "../security/policy.js";
 import { spoolAndAuditStatus } from "./fsStatus.js";
 import type { AppConfig } from "../config/loader.js";
 
@@ -61,6 +62,26 @@ export async function runDoctor(config: AppConfig): Promise<DoctorReport> {
     name: "cloudflared",
     ok: cloudflared !== null,
     value: cloudflared ? { path: cloudflared } : "not found; only required for tunnel --quick"
+  });
+
+  let authOk = true;
+  let authError: string | undefined;
+  try {
+    validateSecurityConfig(config);
+  } catch (error) {
+    authOk = false;
+    authError = errorMessage(error);
+  }
+  checks.push({
+    name: "auth",
+    ok: authOk,
+    value: {
+      mode: config.auth.mode,
+      subjects: config.auth.subjects.length,
+      tokenFile: config.auth.tokenFile || null,
+      remoteReady: config.auth.mode !== "none"
+    },
+    error: authError
   });
 
   const storage = await spoolAndAuditStatus(config);

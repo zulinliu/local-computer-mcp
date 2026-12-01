@@ -151,6 +151,13 @@ async function main(): Promise<void> {
     const host = options.host ?? "127.0.0.1";
     const port = options.port ?? 8787;
     const bindRisk = assertHttpBindRisk(host, options);
+    const remote = command === "tunnel" || bindRisk.acceptedBy !== "";
+    if (remote && config.auth.mode === "none") {
+      throw new AppError(
+        "REMOTE_INSECURE_NOT_ACCEPTED",
+        "Remote exposure requires auth.mode bearer or cloudflare-access"
+      );
+    }
     if (command === "tunnel") {
       if (!options.quick) throw new AppError("CONFIG_INVALID", "tunnel currently supports only --quick");
       const tunnelRisk = requireTunnelRisk(options);

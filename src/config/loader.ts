@@ -43,6 +43,10 @@ export async function loadConfig(configPathInput?: string): Promise<AppConfig> {
   const raw = readRawConfig(configPath);
   const fileConfig = configSchema.parse(raw);
   const configDir = path.dirname(configPath);
+  if (fileConfig.auth.tokenFile && fileConfig.auth.mode === "none") {
+    throw new AppError("CONFIG_INVALID", "auth.tokenFile cannot be used with auth.mode none");
+  }
+  const fileConfigWithTokens = await loadSubjectTokens(fileConfig, configDir);
   const stateDir = path.join(configDir, "state");
   const logDir = path.join(configDir, "logs");
   mkdirSync(stateDir, { recursive: true });
@@ -84,11 +88,40 @@ export async function loadConfig(configPathInput?: string): Promise<AppConfig> {
   }
 
   return {
-    ...fileConfig,
+    ...fileConfigWithTokens,
     configPath,
     configDir,
     stateDir,
     logDir,
     roots
   };
+}
+
+async function loadSubjectTokens(config: FileConfig, configDir: string): Promise<FileConfig> {
+  if (!config.auth.tokenFile) return config;
+  const tokenPath = path.isAbsolute(config.auth.tokenFile)
+    ? config.auth.tokenFile
+    : path.resolve(configDir, config.auth.tokenFile);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(tokenPath, "utf8"));
+  } catch (error) {
+    throw new AppError("CONFIG_INVALID", `Cannot read auth.tokenFile: ${tokenPath}`, error);
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new AppError("CONFIG_INVALID", "auth.tokenFile must contain a JSON object of subjectId to token");
+  }
+  const tokens = raw as Record<string, unknown>;
+  const subjects = config.auth.subjects.map((subject) => {
+    const token = tokens[subject.id];
+    if (typeof token !== "string" || token.length < 16) {
+      throw new AppError("CONFIG_INVALID", `auth.tokenFile has no valid token for subject ${subject.id}`);
+    }
+    return { ...subject, token };
+  });
+  const unused = Object.keys(tokens).filter((id) => !subjects.some((subject) => subject.id === id));
+  if (unused.length > 0) {
+    throw new AppError("CONFIG_INVALID", `auth.tokenFile contains unknown subjects: ${unused.join(", ")}`);
+  }
+  return { ...config, auth: { ...config.auth, subjects } };
 }

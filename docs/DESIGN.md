@@ -263,7 +263,7 @@ Quick Tunnel is invoked as:
 cloudflared tunnel --url http://127.0.0.1:<port>
 ```
 
-The server parses the ephemeral `trycloudflare.com` URL from `cloudflared` output. Quick Tunnel has no MCP authentication.
+The server parses the ephemeral `trycloudflare.com` URL from `cloudflared` output. Quick Tunnel requires MCP authentication.
 
 Quick Tunnel risk mode requires:
 
@@ -274,19 +274,27 @@ Quick Tunnel risk mode requires:
 
 Any non-loopback HTTP bind also requires this gate. Named Tunnel cannot be automatically identified by the server; documentation therefore treats user-managed named Tunnel traffic as remote exposure.
 
-The current gate is CLI-only. A config entry records diagnostics after acceptance, but config alone never enables public exposure.
+The current gate is CLI-only. A config entry records diagnostics after acceptance, but config alone never enables public exposure. Remote exposure additionally requires bearer or Cloudflare Access authentication.
 
 `cloudflared` is not downloaded automatically. When server or tunnel exits, associated child processes are cleaned up.
 
-## Security hardening later
+## Security architecture (M7 in progress)
+
+Security now has two explicit layers:
+
+1. Transport authentication. MCP HTTP requests authenticate before initialization or use of an existing session. `none` is local-only; remote HTTP/Tunnel requires bearer or Cloudflare Access. Existing Streamable HTTP sessions are pinned to the authenticated subject id.
+2. Tool authorization. A shared `SecurityPolicy` checks tool scope, subject root subset, per-subject/tool fixed-window rate limit, and command policy before tool execution. Shell/search sessions record the subject owner, and manager APIs enforce owner identity for read/write/list/stop/kill operations.
+
+Subjects are server-configured identities, not operating-system users. Stdio is the trusted local owner because it already inherits the launcher's OS identity. HTTP bearer identities may be scoped to a subset of roots and tool scopes. Cloudflare Access JWT signature, issuer, audience, and configured identity mapping are verified with the provider JWKS.
+
+The command policy is an application-level guardrail, not a sandbox. Shell commands still inherit the server process's OS permissions. OS sandboxing, delegated OS users, approval workflows, and stronger remote profiles remain later M7 work.
+
+## Original deferred-security notes
 
 After functional completion and remote debugging tests pass, later milestones add:
 
-- OAuth 2.1 / Cloudflare Access.
-- token audience and scope checks.
-- per-subject session ownership.
-- command policy and approval.
-- rate limits.
+- OAuth 2.1 authorization-code support.
+- approval workflows.
 - Docker/VM sandbox execution.
 - stronger secret redaction.
 - filesystem access below OS user identity where practical.

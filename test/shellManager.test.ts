@@ -17,14 +17,15 @@ describe("shell process termination", () => {
     const config = await loadConfig(path.join(directory, "config.jsonc"));
     const manager = new ShellManager(config);
     const session = await manager.start({
+      ownerId: "tester",
       cwd: workspace,
       command: "trap '' TERM; while :; do sleep 1; done",
       background: true
     });
     const started = Date.now();
-    await manager.killSession(session.id);
+    await manager.killSession(session.id, "SIGTERM", "tester");
     const duration = Date.now() - started;
     expect(duration).toBeLessThan(config.shell.killGraceMs + 2000);
-    expect(manager.get(session.id).status).not.toBe("running");
+    expect(manager.get(session.id, "tester").status).not.toBe("running");
   });
 });

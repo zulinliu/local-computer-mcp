@@ -12,6 +12,7 @@ export type SearchStatus = "running" | "completed" | "timeout" | "error" | "stop
 
 export interface SearchSession {
   id: string;
+  ownerId: string;
   status: SearchStatus;
   resultPath: string;
   resultBytes: number;
@@ -23,6 +24,7 @@ export interface SearchSession {
 }
 
 export interface SearchInput {
+  ownerId: string;
   path: string;
   type: "files" | "content";
   pattern: string;
@@ -102,6 +104,7 @@ export class SearchManager {
 
     const session: InternalSearchSession = {
       id,
+      ownerId: input.ownerId,
       status: "running",
       resultPath,
       resultBytes: 0,
@@ -187,14 +190,15 @@ export class SearchManager {
     session.resultBytes += bytes;
   }
 
-  get(sessionId: string): SearchSession {
+  get(sessionId: string, ownerId: string): SearchSession {
     const session = this.sessions.get(sessionId);
     if (!session) throw new AppError("SEARCH_SESSION_NOT_FOUND", `Search session not found: ${sessionId}`);
+    if (session.ownerId !== ownerId) throw new AppError("SEARCH_SESSION_NOT_FOUND", `Search session not found: ${sessionId}`);
     return this.publicSession(session);
   }
 
-  async read(sessionId: string, cursor = 0, maxResults = 500): Promise<{ session: SearchSession; results: unknown[]; nextCursor: string | null }> {
-    const session = this.get(sessionId);
+  async read(sessionId: string, ownerId: string, cursor = 0, maxResults = 500): Promise<{ session: SearchSession; results: unknown[]; nextCursor: string | null }> {
+    const session = this.get(sessionId, ownerId);
     const offset = Math.max(0, cursor);
     const limit = Math.min(maxResults, this.config.search.maxResultsPerPage);
     const handle = await fs.open(session.resultPath, "r");
@@ -216,9 +220,9 @@ export class SearchManager {
     }
   }
 
-  stop(sessionId: string): SearchSession {
+  stop(sessionId: string, ownerId: string): SearchSession {
     const session = this.sessions.get(sessionId);
-    if (!session) throw new AppError("SEARCH_SESSION_NOT_FOUND", `Search session not found: ${sessionId}`);
+    if (!session || session.ownerId !== ownerId) throw new AppError("SEARCH_SESSION_NOT_FOUND", `Search session not found: ${sessionId}`);
     if (session.status === "running") {
       session.status = "stopped";
       session.child?.kill("SIGTERM");
