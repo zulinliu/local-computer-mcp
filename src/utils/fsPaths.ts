@@ -44,6 +44,7 @@ export function containsPath(parent: string, child: string): boolean {
 
 export function splitRootReference(input: string): { rootName: string | null; rest: string } {
   const withoutScheme = input.replace(/^local-computer:\/\//, "");
+  if (isWindows() && /^[A-Za-z]:[\\/]/.test(withoutScheme)) return { rootName: null, rest: withoutScheme };
   const match = /^([A-Za-z0-9][A-Za-z0-9._-]*):(?:\/([^/].*)?)?$/.exec(withoutScheme);
   if (match) {
     return {

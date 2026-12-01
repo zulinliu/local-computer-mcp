@@ -29,7 +29,7 @@ The endpoint is `http://127.0.0.1:8787/mcp`. Loopback binds do not require a ris
 
 ## Remote debugging
 
-Install `cloudflared` separately. The server never downloads it. Quick Tunnel creates a public, unauthenticated URL:
+Install `cloudflared` separately. The server never downloads it. Quick Tunnel now requires an authenticated auth mode and creates a publicly reachable URL:
 
 ```bash
 node dist/cli.js tunnel --quick --port 8787 \
@@ -37,7 +37,13 @@ node dist/cli.js tunnel --quick --port 8787 \
   --risk-accepted-by "short-lived-debug-user"
 ```
 
-Only run this against a disposable workspace. The public URL can read/write files and execute commands. Stop with `Ctrl+C`.
+Set `auth.mode` to `bearer` or `cloudflare-access` before starting. A bearer token client sends:
+
+```text
+Authorization: Bearer <token>
+```
+
+Cloudflare Access clients send the JWT in `CF-Access-Jwt-Assertion`; the server also accepts it as a bearer value. Only run against roots intentionally granted to the subject. Stop with `Ctrl+C`.
 
 A non-loopback HTTP bind also needs the same two risk flags:
 
@@ -47,7 +53,7 @@ node dist/cli.js serve --host 0.0.0.0 --port 8787 \
   --risk-accepted-by "short-lived-debug-user"
 ```
 
-This gate is functional protection against accidental exposure, not authentication. Production security is intentionally deferred to M7.
+The bind/Tunnel risk gate and authenticated subject model are both required. They do not replace an OS-level sandbox.
 
 ## Platform notes
 

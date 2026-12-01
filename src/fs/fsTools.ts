@@ -16,11 +16,14 @@ import {
 } from "./text.js";
 import type { AppConfig } from "../config/loader.js";
 import type { AuditLogger } from "../audit/auditLogger.js";
-import type { ToolResultData } from "../types.js";
+import type { SecurityPolicy } from "../security/policy.js";
+import type { Subject, ToolResultData } from "../types.js";
 
 export interface ServerContext {
   config: AppConfig;
   audit: AuditLogger;
+  policy: SecurityPolicy;
+  subject: Subject;
   transport: string;
   mcpSessionId?: string;
 }
@@ -42,27 +45,33 @@ async function audited(
   callback: () => Promise<ToolResultData>
 ): Promise<ReturnType<typeof jsonToolResult>> {
   const started = Date.now();
-  const result = await callback().catch((error) => {
+  let result;
+  try {
+    context.policy.assertToolAllowed(context.subject, tool, args);
+    result = await callback();
+  } catch (error) {
     const failed = errorMessage(error);
     void context.audit.write({
       transport: context.transport,
       tool,
       args,
+      subjectId: context.subject.id,
       decision: "error",
       durationMs: Date.now() - started,
       result: { message: failed },
       sessionId: context.mcpSessionId ?? null
     });
-    return failure(error);
-  });
+    return jsonToolResult(failure(error));
+  }
   await context.audit.write({
     transport: context.transport,
     tool,
     args,
+    subjectId: context.subject.id,
     decision: result.ok ? "allow" : "deny",
     durationMs: Date.now() - started,
     result: result.error ? { code: result.error.code, message: result.error.message } : { ok: true },
-      sessionId: context.mcpSessionId ?? null
+    sessionId: context.mcpSessionId ?? null
   });
   return jsonToolResult(result as unknown as Record<string, unknown>);
 }

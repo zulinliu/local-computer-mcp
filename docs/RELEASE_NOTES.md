@@ -2,7 +2,7 @@
 
 ## Functional baseline
 
-This release candidate freezes the MVP tool surface before the deferred security-hardening milestone.
+This release candidate freezes the MVP tool surface and includes M7.1 transport/tool authorization.
 
 ### Supported transports
 
@@ -49,11 +49,22 @@ Any tool addition, removal, argument change, annotation change, or result-shape 
 - POSIX process termination uses `SIGTERM`, waits `killGraceMs`, then escalates to `SIGKILL`.
 - Windows terminates process trees with `taskkill /PID <pid> /T /F`.
 
+## Security baseline
+
+- Local stdio remains the trusted local-owner transport.
+- Loopback HTTP uses the trusted local subject; remote HTTP and quick Tunnel require bearer or Cloudflare Access authentication.
+- HTTP bearer tokens support inline subjects or a separate JSON token file.
+- Cloudflare Access JWTs verify signature, issuer, audience, and configured identity mapping.
+- Subjects have scopes and optional configured-root subsets.
+- Shell/search sessions are isolated by subject; rate limits and shell command policies are enforced before execution.
+- This is still not an OS sandbox; commands inherit the server process's OS permissions.
+
 ## Known limitations
 
 - This is not a sandbox. Shell commands can access paths outside configured roots using normal OS user permissions.
-- There is no authentication, authorization, per-user isolation, rate limiting, approval workflow, or remote session ownership in 0.1.0.
-- Cloudflare quick Tunnel is public and unauthenticated; use only for brief testing with a disposable workspace.
+- There is no OAuth 2.1 authorization-code flow, approval workflow, OS-user delegation, or OS sandbox in 0.1.0.
+- Static bearer-token rotation and config/token changes require restart.
+- Cloudflare quick Tunnel remains publicly reachable; subject authentication and scopes are required, but use only a deliberately granted workspace.
 - Allowed roots are static and local-config only. MCP Roots are ignored.
 - MCP Resources are not exposed.
 - PTY/interactive TUI execution is not supported.

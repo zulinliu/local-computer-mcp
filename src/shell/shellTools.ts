@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { errorMessage } from "../utils/errors.js";
 import { failure, success } from "../utils/result.js";
+import type { SecurityPolicy } from "../security/policy.js";
 import type { ToolResultData } from "../types.js";
 import type { ServerContext } from "../fs/fsTools.js";
 import type { ShellManager } from "./shellManager.js";
@@ -20,11 +21,28 @@ async function audited(
   callback: () => Promise<ToolResultData>
 ) {
   const started = Date.now();
-  const result = await callback().catch((error) => failure(errorMessage(error)));
+  let result;
+  try {
+    context.policy.assertToolAllowed(context.subject, tool, args);
+    result = await callback();
+  } catch (error) {
+    void context.audit.write({
+      transport: context.transport,
+      tool,
+      args,
+      subjectId: context.subject.id,
+      decision: "error",
+      durationMs: Date.now() - started,
+      result: { message: errorMessage(error) },
+      sessionId: context.mcpSessionId ?? null
+    });
+    return jsonToolResult(failure(error));
+  }
   await context.audit.write({
     transport: context.transport,
     tool,
     args,
+    subjectId: context.subject.id,
     decision: result.ok ? "allow" : "deny",
     durationMs: Date.now() - started,
     result: result.error ? { code: result.error.code, message: result.error.message } : { ok: true },
@@ -64,6 +82,7 @@ export function registerShellTools(
     async (args) =>
       audited(context, "shell_start", args, async () => {
         const session = await shellManager.start({
+          ownerId: context.subject.id,
           cwd: args.cwd,
           command: args.command,
           argv: args.argv,
@@ -92,6 +111,7 @@ export function registerShellTools(
       audited(context, "shell_read", args, async () => {
         const result = await shellManager.read(
           args.sessionId,
+          context.subject.id,
           args.cursor ? Number(args.cursor) : 0,
           args.maxLines ?? context.config.shell.readDefaultLines
         );
@@ -115,7 +135,7 @@ export function registerShellTools(
     },
     async (args) =>
       audited(context, "shell_write", args, async () =>
-        success(await shellManager.write(args.sessionId, args.input), { sessionId: args.sessionId })
+        success(await shellManager.write(args.sessionId, context.subject.id, args.input), { sessionId: args.sessionId })
       )
   );
 
@@ -131,7 +151,7 @@ export function registerShellTools(
     },
     async (args) =>
       audited(context, "shell_kill", args, async () =>
-        success(await shellManager.killSession(args.sessionId, (args.signal ?? "SIGTERM") as NodeJS.Signals), {
+        success(await shellManager.killSession(args.sessionId, (args.signal ?? "SIGTERM") as NodeJS.Signals, context.subject.id), {
           sessionId: args.sessionId
         })
       )
@@ -144,6 +164,6 @@ export function registerShellTools(
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
     },
-    async () => audited(context, "shell_list", {}, async () => success(shellManager.list()))
+    async () => audited(context, "shell_list", {}, async () => success(shellManager.list(context.subject.id)))
   );
 }

@@ -87,12 +87,20 @@ The remaining M6 operational gate is remote CI execution on macOS/Windows. Local
 
 ## Milestone M7 - Security hardening
 
-Status: intentionally deferred.
+Status: M7.1 implemented locally and covered by Linux regression.
 
-- OAuth 2.1 / Cloudflare Access.
-- token audience and scope validation.
-- per-subject session ownership.
-- rate limits and command policies.
+- HTTP bearer and Cloudflare Access JWT authentication.
+- token audience and configured-subject mapping.
+- per-subject root subset and tool scopes.
+- per-subject shell/search session ownership.
+- per-subject/tool fixed-window rate limits.
+- application-level command allow/deny policy.
+- authenticated MCP HTTP session pinning.
+- doctor auth validation.
+
+Remaining M7 work:
+
 - approval workflows.
 - OS sandbox execution.
-- stronger secret redaction.
+- OS-identity delegation where practical.
+- stronger remote-specific profiles and secret redaction review.

@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 export interface AuditInput {
+  subjectId?: string;
   transport: string;
   tool: string;
   args: unknown;
@@ -50,6 +51,7 @@ export class AuditLogger {
     if (!this.enabled) return;
     const record = {
       ts: new Date().toISOString(),
+      subjectId: input.subjectId ?? null,
       transport: input.transport,
       tool: input.tool,
       args: redact(input.args),

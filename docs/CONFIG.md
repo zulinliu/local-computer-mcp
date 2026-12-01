@@ -76,6 +76,38 @@ Override with `--config <path>`.
   "process": {
     "allowExternalKill": false
   },
+  "auth": {
+    "mode": "none",
+    "subjects": [],
+    "tokenFile": "",
+    "cloudflareAccess": {
+      "teamDomain": "",
+      "issuer": "",
+      "audience": "",
+      "jwksUri": ""
+    }
+  },
+  "security": {
+    "defaultScopes": [
+      "fs:read",
+      "fs:write",
+      "search:run",
+      "shell:run",
+      "process:list",
+      "process:kill",
+      "diagnostics:read"
+    ],
+    "rateLimit": {
+      "windowMs": 60000,
+      "maxRequests": 120,
+      "toolOverrides": {}
+    },
+    "commandPolicy": {
+      "allowPatterns": [],
+      "denyPatterns": [],
+      "maxPatternLength": 20000
+    }
+  },
   "audit": {
     "enabled": true,
     "maxFileSizeBytes": 10485760,
@@ -90,3 +122,61 @@ Override with `--config <path>`.
 ```
 
 `remoteInsecure` exists for diagnostics only. Enabling a public remote mode always requires explicit CLI flags; config alone cannot start an unauthenticated public server.
+
+## Authentication and subjects
+
+HTTP mode `none` is only for local loopback clients and gives the request the trusted local subject. Non-loopback binds and quick Tunnel mode require `auth.mode` to be `bearer` or `cloudflare-access`; stdio remains the trusted local-owner transport.
+
+Bearer subjects can be defined inline or loaded from a separate JSON token file:
+
+```jsonc
+{
+  "auth": {
+    "mode": "bearer",
+    "tokenFile": "./tokens.json",
+    "subjects": [
+      {
+        "id": "gemini-local",
+        "scopes": ["fs:read", "fs:write", "search:run", "shell:run"],
+        "roots": ["work"]
+      }
+    ]
+  }
+}
+```
+
+`tokens.json` must be an object keyed by subject id and should have `0600` permissions:
+
+```json
+{
+  "gemini-local": "generate-a-long-random-token"
+}
+```
+
+For Cloudflare Access, verify the team domain or explicit issuer, the Access application audience, and map the JWT `email`/`sub` identity to a configured subject:
+
+```jsonc
+{
+  "auth": {
+    "mode": "cloudflare-access",
+    "subjects": [
+      { "id": "user@example.com", "scopes": ["fs:read", "search:run"], "roots": ["work"] }
+    ],
+    "cloudflareAccess": {
+      "teamDomain": "example.cloudflareaccess.com",
+      "audience": "cloudflare-access-aud-tag"
+    }
+  }
+}
+```
+
+Token files and subject configuration are loaded once at startup. Rotating a token requires restart.
+
+## Security policy
+
+- Every tool maps to one scope: `fs:read`, `fs:write`, `search:run`, `shell:run`, `process:list`, `process:kill`, or `diagnostics:read`.
+- A subject may restrict the configured root names it can access. Path checks run before filesystem execution and before shell/search session creation.
+- Shell and search sessions are owned by the authenticated subject. Another subject cannot list, read, write, stop, or kill them.
+- Rate limits are fixed windows keyed by subject and tool; `toolOverrides` can tighten or loosen an individual tool.
+- `commandPolicy` applies JavaScript regular expressions to shell `command`, or space-joined `argv`; `allowPatterns` becomes an allowlist when nonempty.
+- Authenticated HTTP sessions are bound to one subject; reusing that MCP session with another subject is rejected.
