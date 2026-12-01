@@ -109,7 +109,7 @@ export const configSchema = z.object({
           audience: z.string().default(""),
           jwksUri: z.string().default("")
         })
-        .prefault({})
+        .prefault({}),
     })
     .prefault({}),
   security: z
@@ -130,6 +130,13 @@ export const configSchema = z.object({
           allowPatterns: z.array(z.string()).default([]),
           denyPatterns: z.array(z.string()).default([]),
           maxPatternLength: positiveInt.default(20_000)
+        })
+        .prefault({}),
+      commandApproval: z
+        .object({
+          enabled: z.boolean().default(false),
+          approvalFile: z.string().default("approvals.json"),
+          maxAgeMs: positiveInt.default(24 * 60 * 60 * 1000)
         })
         .prefault({})
     })

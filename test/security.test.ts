@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -102,6 +103,39 @@ afterEach(async () => {
 });
 
 describe("MCP HTTP security", () => {
+  it("requires local command approval before shell_start", async () => {
+    const workspace = path.join(directory, "workspace");
+    await mkdir(workspace);
+    const command = "printf approved";
+    const digest = createHash("sha256").update(command, "utf8").digest("hex");
+    await writeFile(path.join(directory, "approvals.json"), JSON.stringify([
+      { subjectId: "limited", commandDigest: digest, approvedAt: new Date().toISOString() }
+    ]));
+    const configPath = path.join(directory, "config.jsonc");
+    await writeFile(configPath, JSON.stringify({
+      roots: [{ name: "work", path: workspace, mode: "rw" }],
+      auth: {
+        mode: "bearer",
+        subjects: [{ id: "limited", token: "limited-token-16", scopes: ["shell:run"] }]
+      },
+      security: {
+        commandApproval: { enabled: true }
+      }
+    }));
+    await startServer(configPath);
+    const sessionId = await initializeSession("limited-token-16");
+    const approved = await rpc(sessionId, 3, "tools/call", {
+      name: "shell_start",
+      arguments: { cwd: workspace, command }
+    });
+    expect(approved.result.structuredContent.ok).toBe(true);
+    const unapproved = await rpc(sessionId, 4, "tools/call", {
+      name: "shell_start",
+      arguments: { cwd: workspace, command: "printf denied" }
+    });
+    expect(unapproved.result.structuredContent.error.code).toBe("APPROVAL_REQUIRED");
+  });
+
   it("requires and validates bearer tokens before MCP sessions", async () => {
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);

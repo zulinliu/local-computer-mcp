@@ -1,4 +1,6 @@
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { AppError } from "../utils/errors.js";
 import { containsPath, expandHome, pathKey, splitRootReference } from "../utils/fsPaths.js";
 import type { AppConfig } from "../config/loader.js";
@@ -50,6 +52,7 @@ export class SecurityPolicy {
     if (tool === "search_start") this.assertSubjectPath(subject, (args as { path?: string }).path);
     if (tool === "shell_start") this.assertShellStart(subject, args);
     if (tool === "shell_start") this.assertCommandPolicy(args);
+    if (tool === "shell_start") this.assertCommandApproval(subject, args);
   }
 
   private assertRateLimit(subject: Subject, tool: string): void {
@@ -96,6 +99,49 @@ export class SecurityPolicy {
     }
     if (settings.allowPatterns.length > 0 && !settings.allowPatterns.some((pattern) => new RegExp(pattern).test(command))) {
       throw new AppError("COMMAND_POLICY_DENIED", "Command is not allowed by commandPolicy");
+    }
+  }
+
+  private assertCommandApproval(subject: Subject, args: unknown): void {
+    const settings = this.config.security.commandApproval;
+    if (!settings.enabled) return;
+    const input = args as { command?: string; argv?: string[] };
+    if (input.argv) {
+      if (input.command !== undefined) return;
+      this.requireApproval(subject, input.argv.join(" "));
+      return;
+    }
+    if (typeof input.command === "string") this.requireApproval(subject, input.command);
+  }
+
+  private requireApproval(subject: Subject, command: string): void {
+    const settings = this.config.security.commandApproval;
+    const digest = createHash("sha256").update(command, "utf8").digest("hex");
+    const approvalPath = path.isAbsolute(settings.approvalFile)
+      ? settings.approvalFile
+      : path.resolve(this.config.configDir, settings.approvalFile);
+    if (!existsSync(approvalPath)) {
+      throw new AppError("APPROVAL_REQUIRED", "Shell command approval is required", { commandDigest: digest });
+    }
+    let entries: unknown;
+    try {
+      entries = JSON.parse(readFileSync(approvalPath, "utf8"));
+    } catch (error) {
+      throw new AppError("CONFIG_INVALID", "commandApproval approvalFile is not valid JSON", error);
+    }
+    if (!Array.isArray(entries)) {
+      throw new AppError("CONFIG_INVALID", "commandApproval approvalFile must contain an array");
+    }
+    const now = Date.now();
+    const approved = entries.some((entry) => {
+      const record = entry as { subjectId?: unknown; commandDigest?: unknown; approvedAt?: unknown };
+      if (record.subjectId !== subject.id || record.commandDigest !== digest) return false;
+      const approvedAt = typeof record.approvedAt === "string" ? Date.parse(record.approvedAt) : NaN;
+      if (!Number.isFinite(approvedAt) || approvedAt > now || now - approvedAt > settings.maxAgeMs) return false;
+      return true;
+    });
+    if (!approved) {
+      throw new AppError("APPROVAL_REQUIRED", "Shell command approval is required", { commandDigest: digest });
     }
   }
 
@@ -183,6 +229,22 @@ export function validateSecurityConfig(config: AppConfig): void {
       new RegExp(pattern);
     } catch (error) {
       throw new AppError("CONFIG_INVALID", "Invalid commandPolicy regular expression", error);
+    }
+  }
+  if (config.security.commandApproval.enabled) {
+    const approvalPath = path.isAbsolute(config.security.commandApproval.approvalFile)
+      ? config.security.commandApproval.approvalFile
+      : path.resolve(config.configDir, config.security.commandApproval.approvalFile);
+    if (existsSync(approvalPath)) {
+      let entries: unknown;
+      try {
+        entries = JSON.parse(readFileSync(approvalPath, "utf8"));
+      } catch (error) {
+        throw new AppError("CONFIG_INVALID", "commandApproval approvalFile is not valid JSON", error);
+      }
+      if (!Array.isArray(entries)) {
+        throw new AppError("CONFIG_INVALID", "commandApproval approvalFile must contain an array");
+      }
     }
   }
 }
