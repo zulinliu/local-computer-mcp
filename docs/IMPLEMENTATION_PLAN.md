@@ -75,13 +75,15 @@ Linux tests were run locally. The macOS and Windows jobs are defined in GitHub A
 
 ## Milestone M6 - Functional freeze
 
-Status: pending.
+Status: release candidate implemented locally.
 
 - freeze tool schemas.
-- full three-platform CI.
-- real MCP client tests.
+- full three-platform CI definition.
+- real MCP SDK stdio and Streamable HTTP client tests.
+- frozen tool-name/annotation regression.
 - release notes and known limitations.
-- only after this milestone, begin security hardening.
+
+The remaining M6 operational gate is remote CI execution on macOS/Windows. Local Linux checks pass through `npm run release:check`.
 
 ## Milestone M7 - Security hardening
 
