@@ -252,7 +252,25 @@ export class ShellManager {
     if (session.status !== "running" || !session.child || session.pid === null) return this.publicSession(session);
     try {
       if (session.sandbox) {
-        await this.runHelper(session.sandbox.provider, ["kill", session.sandbox.containerName]);
+        await this.runHelper(
+          session.sandbox.provider,
+          ["kill", "--signal", String(signal), session.sandbox.containerName]
+        );
+        if (signal === "SIGTERM") {
+          const exited = await new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(false), this.config.shell.killGraceMs);
+            session.child?.once("close", () => {
+              clearTimeout(timer);
+              resolve(true);
+            });
+          });
+          if (!exited && session.status === "running") {
+            await this.runHelper(
+              session.sandbox.provider,
+              ["kill", "--signal", "SIGKILL", session.sandbox.containerName]
+            );
+          }
+        }
       } else if (process.platform === "win32") {
         await this.runHelper("taskkill", ["/PID", String(session.pid), "/T", "/F"]);
       } else {
