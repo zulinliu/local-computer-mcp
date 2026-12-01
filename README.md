@@ -18,6 +18,8 @@ npm run build
 npm test
 ```
 
+CI covers Ubuntu, macOS, and Windows on Node.js 22 and 24.
+
 ## Create a config
 
 Create `~/.config/local-computer-mcp/config.jsonc` on Linux/macOS, or `%APPDATA%\local-computer-mcp\config.jsonc` on Windows:

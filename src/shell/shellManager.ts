@@ -160,7 +160,8 @@ export class ShellManager {
       session.warnings.push(error.message);
       void this.appendOutput(session, "system", `${error.message}\n`);
     });
-    child.on("close", (code, signal) => {
+    child.on("close", async (code, signal) => {
+      await session.writeChain;
       if (session.hardTimer) clearTimeout(session.hardTimer);
       if (session.status === "running") session.status = "completed";
       session.exitCode = code;

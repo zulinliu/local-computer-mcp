@@ -21,6 +21,21 @@ export function classifyShell(executable: string): StableShellFamily {
   return "posix";
 }
 
+const NON_COMMAND_SHELLS = new Set([
+  "nologin",
+  "false",
+  "true",
+  "sync",
+  "git-shell",
+  "screen",
+  "tmux",
+  "rbash"
+]);
+
+export function isCommandShell(executable: string): boolean {
+  return !NON_COMMAND_SHELLS.has(path.basename(executable).toLowerCase());
+}
+
 export function isStableFamily(family: string): family is StableShellFamily {
   return ["bash", "zsh", "posix", "pwsh", "powershell", "cmd"].includes(family);
 }
@@ -72,7 +87,7 @@ async function parseMacAccountShell(): Promise<string | null> {
 }
 
 async function accountDefaultShell(): Promise<{ path: string | null; source: string }> {
-  if (process.env.SHELL && isExecutableFile(process.env.SHELL)) {
+    if (process.env.SHELL && isExecutableFile(process.env.SHELL) && isCommandShell(process.env.SHELL)) {
     return { path: process.env.SHELL, source: "SHELL" };
   }
   if (process.platform === "darwin") {
@@ -183,6 +198,7 @@ export async function resolveShell(
     if (!executable) return;
     const resolved = resolveExecutable(executable);
     if (!resolved || seen.has(resolved.toLowerCase())) return;
+    if (!isCommandShell(resolved)) return;
     seen.add(resolved.toLowerCase());
     const family = classifyShell(resolved);
     if (!isStableFamily(family)) return;

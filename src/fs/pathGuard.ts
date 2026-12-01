@@ -37,7 +37,7 @@ function requireRoot(config: AppConfig, rootName: string): ResolvedRoot {
 }
 
 async function nearestExistingParent(target: string): Promise<{ parent: string; remainder: string }> {
-  let parent = path.dirname(target);
+  let parent = target;
   const suffixes: string[] = [];
   while (true) {
     try {
@@ -49,7 +49,7 @@ async function nearestExistingParent(target: string): Promise<{ parent: string; 
         throw error;
       }
       const name = path.basename(parent);
-      suffixes.push(path.sep + name);
+      suffixes.unshift(path.sep + name);
       const next = path.dirname(parent);
       if (next === parent) {
         throw new AppError("PATH_NOT_FOUND", `No existing parent found for: ${target}`);
@@ -122,7 +122,7 @@ export async function resolveAccessPath(
     if (!containsPath(root.realPath, nearestReal)) {
       throw new AppError("SYMLINK_ESCAPE", `Parent symlink target is outside root ${root.name}: ${nearestReal}`);
     }
-    realPath = path.resolve(nearestReal, nearest.remainder);
+    realPath = path.join(nearestReal, nearest.remainder);
   }
 
   if (!exists && options.mustExist) {

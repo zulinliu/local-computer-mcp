@@ -1,0 +1,41 @@
+import { mkdtemp, mkdir, symlink, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config/loader.js";
+import { resolveAccessPath } from "../src/fs/pathGuard.js";
+
+describe("path guard", () => {
+  it("supports Unicode and spaces", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-paths-"));
+    const root = path.join(directory, "项目 空间", " deeply nested ");
+    await mkdir(root, { recursive: true });
+    await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
+      roots: [{ name: "work", path: root, mode: "rw" }]
+    }));
+    const config = await loadConfig(path.join(directory, "config.jsonc"));
+    const target = path.join(root, "中文 文件.txt");
+    const access = await resolveAccessPath(config, target, { mode: "rw" });
+    expect(access.exists).toBe(false);
+    expect(access.realPath).toBe(target);
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("rejects a symlink target outside root", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-links-"));
+    const root = path.join(directory, "root");
+    const outside = path.join(directory, "outside");
+    await mkdir(root, { recursive: true });
+    await mkdir(outside, { recursive: true });
+    const secret = path.join(outside, "secret.txt");
+    await writeFile(secret, "outside", "utf8");
+    const link = path.join(root, "escape.txt");
+    await symlink(secret, link);
+    await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
+      roots: [{ name: "work", path: root, mode: "rw" }]
+    }));
+    const config = await loadConfig(path.join(directory, "config.jsonc"));
+    await expect(resolveAccessPath(config, link)).rejects.toThrow(/outside allowed root|outside root/);
+    await rm(directory, { recursive: true, force: true });
+  });
+});

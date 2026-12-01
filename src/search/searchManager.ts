@@ -46,7 +46,7 @@ export interface ResolvedRipgrep {
   source: string;
 }
 
-export function resolveRipgrep(config: AppConfig): ResolvedRipgrep {
+export async function resolveRipgrep(config: AppConfig): Promise<ResolvedRipgrep> {
   if (config.search.ripgrepPath) {
     const candidate = path.resolve(config.search.ripgrepPath);
     if (!existsSync(candidate)) {
@@ -56,6 +56,14 @@ export function resolveRipgrep(config: AppConfig): ResolvedRipgrep {
   }
   const fromPath = resolveExecutable(isWindows() ? "rg.exe" : "rg");
   if (fromPath) return { path: fromPath, source: "PATH" };
+  try {
+    const vscodeRipgrep = await import("@vscode/ripgrep");
+    if (vscodeRipgrep.rgPath && existsSync(vscodeRipgrep.rgPath)) {
+      return { path: vscodeRipgrep.rgPath, source: "@vscode/ripgrep" };
+    }
+  } catch {
+    // Optional package is not installed or its binary is unavailable.
+  }
   throw new AppError("RIPGREP_NOT_FOUND", "ripgrep was not found; install rg or set search.ripgrepPath");
 }
 
@@ -68,7 +76,7 @@ export class SearchManager {
     if (this.sessions.size >= this.config.search.maxActiveSessions) {
       throw new AppError("SEARCH_SESSION_LIMIT", `Active search session limit reached: ${this.config.search.maxActiveSessions}`);
     }
-    const ripgrep = resolveRipgrep(this.config);
+    const ripgrep = await resolveRipgrep(this.config);
     const access = await resolveAccessPath(this.config, input.path, { mustExist: true });
     const info = await fs.stat(access.realPath);
     if (!info.isDirectory() && !info.isFile()) {

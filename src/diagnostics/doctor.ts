@@ -43,7 +43,7 @@ export async function runDoctor(config: AppConfig): Promise<DoctorReport> {
   }
 
   try {
-    const ripgrep = resolveRipgrep(config);
+    const ripgrep = await resolveRipgrep(config);
     checks.push({ name: "ripgrep", ok: true, value: ripgrep });
   } catch (error) {
     checks.push({ name: "ripgrep", ok: false, error: errorMessage(error) });
