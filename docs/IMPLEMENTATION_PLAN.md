@@ -47,7 +47,7 @@ Status: implemented in the initial baseline.
 
 ## Milestone M4 - HTTP and Cloudflare Tunnel
 
-Status: partially implemented; remote launch gates are implemented before public-facing testing.
+Status: implemented on Linux for transport and lifecycle.
 
 - Streamable HTTP session handling.
 - loopback serve mode.
@@ -57,10 +57,9 @@ Status: partially implemented; remote launch gates are implemented before public
 
 Remaining M4 work:
 
-- MCP Inspector round-trip on Linux, macOS, and Windows.
-- remote public URL test against all tools.
-- Cloudflare edge disconnect/reconnect tests.
-- named Tunnel documentation and manual smoke tests.
+- macOS and Windows remote regression.
+- repeated Cloudflare edge DNS/disconnect/reconnect tests.
+- named Tunnel manual smoke tests with real hostnames.
 
 ## Milestone M5 - Platform polish
 

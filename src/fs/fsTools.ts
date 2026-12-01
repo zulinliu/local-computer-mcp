@@ -64,9 +64,6 @@ async function audited(
     result: result.error ? { code: result.error.code, message: result.error.message } : { ok: true },
       sessionId: context.mcpSessionId ?? null
   });
-  if (tool === "fs_read_text") {
-    process.stderr.write(`AUDITED_RESULT ${JSON.stringify(result)}\n`);
-  }
   return jsonToolResult(result as unknown as Record<string, unknown>);
 }
 
