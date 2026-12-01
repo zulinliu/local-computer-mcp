@@ -287,7 +287,7 @@ Security now has two explicit layers:
 
 Subjects are server-configured identities, not operating-system users. Stdio is the trusted local owner because it already inherits the launcher's OS identity. HTTP bearer identities may be scoped to a subset of roots and tool scopes. Cloudflare Access JWT signature, issuer, audience, and configured identity mapping are verified with the provider JWKS.
 
-The command policy is an application-level guardrail, not a sandbox. Shell commands still inherit the server process's OS permissions. OS sandboxing, delegated OS users, approval workflows, and stronger remote profiles remain later M7 work.
+The command policy is an application-level guardrail evaluated when a shell/search session is started. It does not parse subsequent stdin written through `shell_write`; interactive shells can therefore execute stdin text that was not passed through policy. This limitation is the reason interactive-shell approval and OS sandboxing remain required later M7 work. Shell commands still inherit the server process's OS permissions. OS sandboxing, delegated OS users, approval workflows, and stronger remote profiles remain later M7 work.
 
 ## Original deferred-security notes
 

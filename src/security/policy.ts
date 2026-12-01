@@ -157,6 +157,27 @@ export function validateSecurityConfig(config: AppConfig): void {
   if (config.auth.mode === "cloudflare-access" && config.auth.subjects.length === 0) {
     throw new AppError("CONFIG_INVALID", "cloudflare-access auth requires configured subjects");
   }
+  if (config.auth.mode === "cloudflare-access") {
+    const access = config.auth.cloudflareAccess;
+    const issuerValue = access.issuer || (access.teamDomain
+      ? `https://${access.teamDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}`
+      : "");
+    try {
+      const issuerUrl = new URL(issuerValue.endsWith("/") ? issuerValue : `${issuerValue}/`);
+      if (!["https:", "http:"].includes(issuerUrl.protocol)) throw new Error("issuer protocol must be http or https");
+    } catch (error) {
+      throw new AppError("CONFIG_INVALID", "Cloudflare Access requires a valid issuer or teamDomain", error);
+    }
+    if (!access.audience) {
+      throw new AppError("CONFIG_INVALID", "cloudflare-access auth requires audience");
+    }
+    try {
+      const jwksUrl = new URL(access.jwksUri || `${issuerValue.endsWith("/") ? issuerValue : `${issuerValue}/`}cdn-cgi/access/certs`);
+      if (!["https:", "http:"].includes(jwksUrl.protocol)) throw new Error("jwks protocol must be http or https");
+    } catch (error) {
+      throw new AppError("CONFIG_INVALID", "Cloudflare Access jwksUri is invalid", error);
+    }
+  }
   for (const pattern of [...config.security.commandPolicy.allowPatterns, ...config.security.commandPolicy.denyPatterns]) {
     try {
       new RegExp(pattern);

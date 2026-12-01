@@ -3,6 +3,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { loadConfig } from "../src/config/loader.js";
 import { createManagers, runHttpServer } from "../src/server.js";
 
@@ -133,6 +134,103 @@ describe("MCP HTTP security", () => {
       arguments: { path: workspace }
     });
     expect(result.result.structuredContent.ok).toBe(true);
+
+    const otherSessionId = await initializeSession("other-token-12345");
+    const sessionReuse = await request("/mcp", "POST", {
+      "mcp-session-id": sessionId,
+      authorization: "Bearer other-token-12345"
+    }, {
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "fs_list", arguments: { path: workspace } }
+    });
+    expect(sessionReuse.status).toBe(401);
+    void otherSessionId;
+  });
+
+  it("isolates search sessions and verifies Cloudflare Access JWTs", async () => {
+    const workspace = path.join(directory, "workspace");
+    await mkdir(workspace);
+    await writeFile(path.join(workspace, "target.txt"), "search works", "utf8");
+    const configPath = path.join(directory, "config.jsonc");
+    await writeFile(configPath, JSON.stringify({
+      roots: [{ name: "work", path: workspace, mode: "rw" }],
+      auth: {
+        mode: "bearer",
+        subjects: [
+          { id: "owner", token: "owner-token-123456", scopes: ["search:run"] },
+          { id: "other", token: "other-token-12345", scopes: ["search:run"] }
+        ]
+      }
+    }));
+    await startServer(configPath);
+    const ownerSession = await initializeSession("owner-token-123456");
+    const search = await rpc(ownerSession, 3, "tools/call", {
+      name: "search_start",
+      arguments: { path: workspace, type: "content", pattern: "search works" }
+    }, "owner-token-123456");
+    const searchId = search.result.structuredContent.sessionId as string;
+    expect(search.result.structuredContent.ok).toBe(true);
+    const otherSession = await initializeSession("other-token-12345");
+    const stolenRead = await rpc(otherSession, 4, "tools/call", {
+      name: "search_more",
+      arguments: { sessionId: searchId }
+    }, "other-token-12345");
+    expect(stolenRead.result.structuredContent.error.code).toBe("SEARCH_SESSION_NOT_FOUND");
+    await rpc(ownerSession, 5, "tools/call", {
+      name: "search_stop",
+      arguments: { sessionId: searchId }
+    }, "owner-token-123456");
+    await closeServer?.();
+    closeServer = undefined;
+
+    const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
+    const jwk = await exportJWK(publicKey);
+    const jwks = http.createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ keys: [{ ...jwk, alg: "RS256", kid: "test-key" }] }));
+    });
+    jwks.listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => jwks.once("listening", resolve));
+    const jwksPort = (jwks.address() as import("node:net").AddressInfo).port;
+    const cloudflareIssuer = `http://127.0.0.1:${jwksPort}/`;
+    const token = await new SignJWT({ email: "user@example.com" })
+      .setProtectedHeader({ alg: "RS256", kid: "test-key" })
+      .setIssuedAt()
+      .setExpirationTime("5 minutes")
+      .setIssuer(cloudflareIssuer)
+      .setAudience("test-audience")
+      .sign(privateKey);
+    const accessConfigPath = path.join(directory, "access-config.jsonc");
+    await writeFile(accessConfigPath, JSON.stringify({
+      roots: [{ name: "work", path: workspace, mode: "rw" }],
+      auth: {
+        mode: "cloudflare-access",
+        subjects: [{ id: "user@example.com", scopes: ["fs:read"], roots: ["work"] }],
+        cloudflareAccess: {
+          issuer: cloudflareIssuer,
+          audience: "test-audience",
+          jwksUri: `${cloudflareIssuer}jwks.json`
+        }
+      }
+    }));
+    const config = await loadConfig(accessConfigPath);
+    const server = await runHttpServer(config, createManagers(config), { host: "127.0.0.1", port: 0 });
+    closeServer = server.close;
+    serverUrl = `http://127.0.0.1:${server.port}`;
+    const initialize = await request("/mcp", "POST", { "cf-access-jwt-assertion": token }, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "access-test", version: "0.0.0" }
+      }
+    });
+    expect(initialize.status).toBe(200);
+    jwks.close();
   });
 
   it("enforces scope, root subset, rate, and command policy", async () => {
