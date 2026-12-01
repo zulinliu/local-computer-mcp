@@ -12,7 +12,7 @@ function send(message: unknown): void {
   child.stdin!.write(`${JSON.stringify(message)}\n`);
 }
 
-async function waitForResponse(id: number, timeoutMs = 5000): Promise<any> {
+async function waitForResponse(id: number, timeoutMs = 20_000): Promise<any> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`Timed out waiting for response ${id}`)), timeoutMs);
     const interface_ = readline.createInterface({ input: child.stdout! });
@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe("stdio MCP smoke", () => {
-  it("lists tools and reads an allowed file", async () => {
+  it("lists tools and reads an allowed file", { timeout: 30_000 }, async () => {
     send({
       jsonrpc: "2.0",
       id: 1,

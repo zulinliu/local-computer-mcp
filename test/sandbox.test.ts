@@ -24,6 +24,7 @@ describe("shell sandbox", () => {
       }
     }));
     const config = await loadConfig(path.join(directory, "config.jsonc"));
+    const resolvedWorkspace = config.roots[0]!.realPath;
     const shell = buildShellSpawnSpec(
       { family: "bash", executable: "/bin/bash", source: "test" },
       "printf sandbox"
@@ -32,7 +33,7 @@ describe("shell sandbox", () => {
       config,
       shell,
       [{ hostPath: config.roots[0]!.realPath, containerPath: config.roots[0]!.realPath }],
-      workspace,
+      resolvedWorkspace,
       "test-id",
       { TEST_VALUE: "1" }
     );
@@ -42,7 +43,7 @@ describe("shell sandbox", () => {
     expect(sandbox.args).toEqual(expect.arrayContaining([
       "--network", "none", "--memory", "512m", "--cpus", "1",
       "--pids-limit", "128", "--read-only",
-      "--volume", `${workspace}:${workspace}`,
+      "--volume", `${resolvedWorkspace}:${resolvedWorkspace}`,
       "--env", "TEST_VALUE=1",
       "local-mcp-test-image"
     ]));
@@ -52,8 +53,8 @@ describe("shell sandbox", () => {
       config,
       shell,
       [
-        { hostPath: workspace, containerPath: workspace },
-        { hostPath: readOnlyWorkspace, containerPath: readOnlyWorkspace, readOnly: true }
+        { hostPath: resolvedWorkspace, containerPath: resolvedWorkspace },
+        { hostPath: path.resolve(readOnlyWorkspace), containerPath: path.resolve(readOnlyWorkspace), readOnly: true }
       ],
       workspace,
       "test-id",
@@ -61,7 +62,7 @@ describe("shell sandbox", () => {
     );
     expect(boundedSandbox.args).toEqual(expect.arrayContaining([
       "--volume", `${workspace}:${workspace}`,
-      "--volume", `${readOnlyWorkspace}:${readOnlyWorkspace}:ro`
+      "--volume", `${path.resolve(readOnlyWorkspace)}:${path.resolve(readOnlyWorkspace)}:ro`
     ]));
   });
 });

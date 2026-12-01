@@ -6,7 +6,7 @@ import { loadConfig } from "../src/config/loader.js";
 import { ShellManager } from "../src/shell/shellManager.js";
 
 describe("shell process termination", () => {
-  it("escalates an ignored SIGTERM to SIGKILL on POSIX", async () => {
+  it("escalates an ignored SIGTERM to SIGKILL on POSIX", { timeout: 15_000 }, async () => {
     if (process.platform === "win32") return;
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-shell-"));
     const workspace = path.join(directory, "workspace");

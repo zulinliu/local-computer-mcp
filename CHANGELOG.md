@@ -9,6 +9,10 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 - Apache-2.0 open-source governance, contribution, support, security policy, conduct, and issue/PR templates.
 - Dependabot updates for npm dependencies and GitHub Actions.
 
+### Fixed
+
+- Build distributables before MCP client and stdio tests in the release gate.
+
 ## [0.1.0] - Release candidate
 
 ### Added

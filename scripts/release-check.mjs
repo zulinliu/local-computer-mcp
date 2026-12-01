@@ -7,6 +7,6 @@ function run(command, args) {
 }
 
 run("npm", ["run", "typecheck"]);
-run("npm", ["test"]);
 run("npm", ["run", "build"]);
+run("npm", ["test"]);
 run("npm", ["pack", "--dry-run"]);

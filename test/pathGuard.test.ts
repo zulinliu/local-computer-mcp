@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, symlink, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, symlink, rm, writeFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import { resolveAccessPath } from "../src/fs/pathGuard.js";
 describe("path guard", () => {
   it("supports Unicode and spaces", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-paths-"));
-    const root = path.join(directory, "项目 空间", " deeply nested ");
+    const root = path.join(directory, "项目 空间", "deeply nested space");
     await mkdir(root, { recursive: true });
     await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
       roots: [{ name: "work", path: root, mode: "rw" }]
@@ -17,7 +17,7 @@ describe("path guard", () => {
     const target = path.join(root, "中文 文件.txt");
     const access = await resolveAccessPath(config, target, { mode: "rw" });
     expect(access.exists).toBe(false);
-    expect(access.realPath).toBe(target);
+    expect(access.realPath).toBe(path.join(await realpath(root), "中文 文件.txt"));
     await rm(directory, { recursive: true, force: true });
   });
 

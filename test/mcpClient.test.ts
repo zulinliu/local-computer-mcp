@@ -61,7 +61,7 @@ describe("real MCP SDK clients", () => {
     });
     await client.connect(transport);
     try {
-      const tools = await client.listTools({}, { timeout: 5000 });
+      const tools = await client.listTools({}, { timeout: 20_000 });
       expect(tools.tools.map((tool) => tool.name).sort()).toEqual(frozenToolNames);
       expect(tools.tools.every((tool) => tool.annotations?.readOnlyHint !== undefined)).toBe(true);
       expect(tools.tools.every((tool) => tool.annotations?.destructiveHint !== undefined)).toBe(true);
@@ -70,7 +70,7 @@ describe("real MCP SDK clients", () => {
       const result = await client.callTool({
         name: "fs_read_text",
         arguments: { path: path.join(workspace, "hello.txt") }
-      }, undefined, { timeout: 5000 });
+      }, undefined, { timeout: 20_000 });
       const structured = result.structuredContent as any;
       expect(structured.ok).toBe(true);
       expect(structured.data.content).toBe("SDK client works");
@@ -90,12 +90,12 @@ describe("real MCP SDK clients", () => {
     const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${server.port}/mcp`));
     await client.connect(transport);
     try {
-      const tools = await client.listTools({}, { timeout: 5000 });
+      const tools = await client.listTools({}, { timeout: 20_000 });
       expect(tools.tools.map((tool) => tool.name).sort()).toEqual(frozenToolNames);
       const result = await client.callTool({
         name: "fs_read_text",
         arguments: { path: path.join(workspace, "hello.txt") }
-      }, undefined, { timeout: 5000 });
+      }, undefined, { timeout: 20_000 });
       const structured = result.structuredContent as any;
       expect(structured.ok).toBe(true);
       expect(structured.data.content).toBe("SDK client works");

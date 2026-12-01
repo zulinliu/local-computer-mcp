@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -36,6 +36,6 @@ describe("config", () => {
       "roots": [{ "name": "work", "path": "./workspace", "mode": "rw" }]
     }`, "utf8");
     const config = await loadConfig(configPath);
-    expect(config.roots[0]!.realPath).toBe(rootPath);
+    expect(config.roots[0]!.realPath).toBe(await realpath(rootPath));
   });
 });
