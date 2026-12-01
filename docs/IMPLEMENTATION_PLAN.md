@@ -1,5 +1,122 @@
 # Implementation Plan
 
+[中文](#中文) | [English](#english)
+
+## 中文
+
+## Milestone M0 - 仓库与诊断
+
+状态：已在初始基线中实现。
+
+- Git 管理的独立仓库。
+- TypeScript ESM build。
+- JSONC config schema/loader/validator。
+- normalized result/error layer。
+- audit logger 和 rotation。
+- doctor diagnostics。
+- CLI skeleton。
+
+## Milestone M1 - 只读文件系统与搜索
+
+状态：已在初始基线中实现。
+
+- allowed-root path guard。
+- `fs_list`、`fs_tree`、`fs_stat`、`fs_read_text`。
+- ripgrep resolver。
+- search session manager 和 pagination。
+- MCP stdio transport。
+
+## Milestone M2 - 文件修改
+
+状态：已在初始基线中实现。
+
+- `fs_write_file`。
+- `fs_create_directory`。
+- `fs_delete`。
+- `fs_edit_blocks`。
+- `fs_copy` 和 `fs_move`。
+- read-only-root policy。
+- atomic write 和跨设备 move fallback。
+
+## Milestone M3 - Shell 与进程
+
+状态：已在初始基线中实现。
+
+- 跨平台 shell resolver。
+- argv 和 explicit shell modes。
+- shell session manager。
+- disk-backed output spool。
+- timeout 和进程树 kill。
+- `system_info`、`process_list`、`process_kill`。
+
+## Milestone M4 - HTTP 与 Cloudflare Tunnel
+
+状态：transport 和 lifecycle 已在 Linux 上实现。
+
+- Streamable HTTP session handling。
+- loopback serve mode。
+- quick tunnel launcher 和 URL detection。
+- explicit insecure-public risk gate。
+- cloudflared lifecycle cleanup。
+
+已完成的 Linux runtime validation：
+
+- 使用真实 DNS hostname 的 named Tunnel。
+- 通过 named Tunnel 的 authenticated bearer HTTP。
+- Claude Code 本地 stdio 和远程 HTTP MCP tool calls。
+- tunnel-process disconnect/reconnect smoke。
+- origin-server disconnect/restart smoke。
+
+剩余 M4 工作：
+
+- macOS 和 Windows remote regression。
+- 更长时间的多 edge disconnect/reconnect soak tests。
+
+## Milestone M5 - 平台完善
+
+状态：仓库、CI、Linux runtime 和平台专用抽象已完成。
+
+- 通过 CI 执行 macOS zsh/bash regression runs。
+- 通过 CI 执行 Windows `cmd`、PowerShell 和 spawn-wrapper regression runs。
+- Unicode path、带空格 path 和嵌套不存在 path 测试。
+- package-provided ripgrep fallback。
+- service/run documentation。
+
+Linux tests 已在本地运行。macOS 和 Windows jobs 定义在 GitHub Actions 中，需要 CI remote 执行。
+
+## Milestone M6 - 功能冻结
+
+状态：release candidate 已在本地实现。
+
+- 冻结 tool schemas。
+- 完整三平台 CI definition。
+- 真实 MCP SDK stdio 和 Streamable HTTP client tests。
+- 冻结 tool-name/annotation regression。
+- release notes 和 known limitations。
+
+M6 operational gate 已在 GitHub Actions 上通过，覆盖 Ubuntu、macOS Intel 和 Windows 的 Node.js 22 与 24。
+
+## Milestone M7 - 安全加固
+
+状态：M7.1-M7.4 已在本地实现，并由 Linux regression 覆盖。
+
+- HTTP bearer 和 Cloudflare Access JWT authentication。
+- token audience 和 configured-subject mapping。
+- 按 subject 的 root subset 和 tool scopes。
+- 按 subject 的 shell/search session ownership。
+- 按 subject/tool 的 fixed-window rate limits。
+- 应用层 command allow/deny policy。
+- authenticated MCP HTTP session pinning。
+- doctor auth validation。
+- 包含 subject、SHA-256 digest 和 expiry 的 command approval records。
+- 带有 root mounts 和 resource/network limits 的可选 Docker/Podman shell sandbox。
+- 按 subject 的活跃 shell/search quotas。
+- 更强的 audit credential redaction 和明确的 OS-identity boundary。
+
+Runtime validation 已在隔离 Linux NAS 上完成，使用 Docker Engine 28.5.2 和真实 MCP SDK stdio client。在没有 Podman host 可用前，Podman runtime smoke 继续延后。
+
+## English
+
 ## Milestone M0 - Repository and diagnostics
 
 Status: implemented in the initial baseline.

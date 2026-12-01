@@ -1,59 +1,61 @@
-name: Bug report
-description: Report a reproducible defect
+name: "Bug report / Bug 报告"
+description: "Report a reproducible defect / 报告可复现的缺陷"
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
+        提交前请移除凭证、token、个人路径、tunnel 主机名和私密文件内容。
+
         Remove credentials, tokens, personal paths, tunnel hostnames, and private file contents before submitting.
   - type: input
     id: version
     attributes:
-      label: Version or commit
-      description: The tag, commit hash, or package version used.
+      label: "Version or commit / 版本或 commit"
+      description: "The tag, commit hash, or package version used. / 使用的 tag、commit hash 或 package version。"
     validations:
       required: true
   - type: dropdown
     id: platform
     attributes:
-      label: Platform
+      label: "Platform / 平台"
       options:
         - Linux
         - macOS
         - Windows
-        - Multiple platforms
+        - "Multiple platforms / 多个平台"
     validations:
       required: true
   - type: dropdown
     id: transport
     attributes:
-      label: Transport
+      label: "Transport / 传输方式"
       options:
         - stdio
         - loopback HTTP
         - remote HTTP
         - Cloudflare Tunnel
-        - Not applicable
+        - "Not applicable / 不适用"
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
-      label: Reproduction steps
-      description: Include a minimal safe command, configuration shape, and expected/actual result.
+      label: "Reproduction steps / 复现步骤"
+      description: "Include a minimal safe command, configuration shape, and expected/actual result. / 请提供最小且安全的命令、配置结构，以及预期和实际结果。"
     validations:
       required: true
   - type: textarea
     id: diagnostics
     attributes:
-      label: Logs and diagnostics
-      description: Attach redacted doctor output or logs.
+      label: "Logs and diagnostics / 日志与诊断"
+      description: "Attach redacted doctor output or logs. / 请附上已完成脱敏的 doctor 输出或日志。"
     validations:
       required: false
   - type: checkboxes
     id: safety
     attributes:
-      label: Safety confirmation
+      label: "Safety confirmation / 安全确认"
       options:
-        - label: I removed credentials, personal data, and private infrastructure details.
+        - label: "I removed credentials, personal data, and private infrastructure details. / 我已移除凭证、个人数据和私密基础设施细节。"
           required: true

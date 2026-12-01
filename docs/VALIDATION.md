@@ -1,5 +1,112 @@
 # Runtime validation
 
+[中文](#中文) | [English](#english)
+
+## 中文
+
+## 2026-12-01 Linux 与 Claude Code smoke
+
+### 环境
+
+- Product build：0.1.0 release candidate。
+- Host：Linux x86_64。
+- MCP client：Claude Code 2.1.326。
+- Transport：本地 stdio，以及通过 Cloudflare named Tunnel 的 Streamable HTTP。
+- Remote authorization：bearer token 存放在仓库外、权限为 0600 的文件中。
+- Test roots：一个包含 `sentinel.txt` 的临时 read/write directory。
+
+### 本地 MCP
+
+Claude Code 使用 `--strict-mcp-config --mcp-config <temporary-file>` 和 `--permission-mode bypassPermissions` 启动。Server 只配置了临时 allowed root。
+
+已验证：
+
+- Claude Code 加载了 MCP server。
+- Claude Code 调用了 `fs_list`。
+- Result 中恰好包含 `sentinel.txt`。
+
+### Named Tunnel setup
+
+- `cloudflared tunnel login` 交互式完成。
+- 单独于既有 production tunnel 创建了一个一次性 tunnel。
+- `cloudflared tunnel route dns` 在真实 account zone 下创建了临时 CNAME。
+- Server 只使用 loopback HTTP。
+- Ingress 将临时 hostname 路由到 `http://127.0.0.1:<port>`。
+- `http2` 注册了四个 Cloudflare edge connections。
+
+### 身份认证检查
+
+通过公开的 named-Tunnel hostname：
+
+| 请求 | 预期 | 结果 |
+| --- | --- | --- |
+| 无 bearer 的 `GET /healthz` | 200 | PASS |
+| 无 bearer 的 `POST /mcp` | 401 | PASS |
+| 带 invalid bearer 的 `POST /mcp` | 401 | PASS |
+| 带 valid bearer 的 `POST /mcp` | 200 和 session id | PASS |
+
+### 远程 MCP
+
+Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
+
+已验证：
+
+- Claude Code 通过 Cloudflare 连接。
+- Claude Code 调用 `fs_list`，并恰好返回 `sentinel.txt`。
+
+### 断开与重连
+
+| 中断 | 观察到的失败 | 恢复操作 | 验证 |
+| --- | --- | --- | --- |
+| 停止 `cloudflared` | 公开 endpoint 返回 Cloudflare 502 | 重启 named tunnel | 四个 edge connections 重新注册；Claude Code 成功调用 `fs_read_text` |
+| 停止本地 HTTP origin | 公开 endpoint 返回 Cloudflare 502 | 重启 `local-computer-mcp serve` | 公开 health 返回 200；Claude Code 成功调用 `fs_stat` |
+
+### 清理
+
+临时 server 和 `cloudflared` 进程已停止。一次性 tunnel、test token、workspace 和 tunnel credentials file 在验证后删除。Cloudflare 的 `route dns` command 会创建但不删除临时 CNAME；它指向已删除的 tunnel，因此无法到达 origin。
+
+### 剩余运行时验证
+
+- 更长时间的 Cloudflare multi-edge disconnect/reconnect soak。
+- macOS 和 Windows remote runtime regression。
+- 在具有 container runtime 的主机上进行 Docker/Podman sandbox smoke。
+
+## 2026-12-02 Linux Docker sandbox runtime smoke
+
+### 环境
+
+- Host：具有 Docker Engine 28.5.2 的隔离 Linux x86_64 NAS。
+- Product runtime：Node.js 24.18.0。
+- MCP client：基于 stdio 的 MCP SDK `Client`。
+- Sandbox image：本地可用的 `t8y2/dbx:0.6.27`；Docker Hub 不可达，因此无需拉取 image。
+- Test root：一个临时 `/tmp` read/write directory。
+
+### 结果
+
+| 检查 | 预期 | 结果 |
+| --- | --- | --- |
+| MCP tool contract | 暴露 22 个 frozen tools | PASS |
+| Filesystem MCP call | 写入并列出 sentinel files | PASS |
+| Docker shell | POSIX shell command 可见挂载的 workspace | PASS |
+| Network isolation | container network mode 为 `none`；route table 为空 | PASS |
+| Resource limits | memory 128m、1 CPU、PID limit 64、host uid/gid mapping | PASS |
+| Explicit kill | 长时间运行的 container 停止且 session 结束 | PASS |
+| Natural-exit kill race | Docker 报告 container 已经退出；kill 仍干净完成 | PASS |
+
+该 race regression 由 `test/shellManager.test.ts` 覆盖。Docker container startup 有短暂注册延迟，因此 smoke client 会轮询 `docker inspect` 最多 2.5 秒，再断言 limits。
+
+### 清理
+
+隔离的 `/tmp` project、workspace、state、logs、uploaded runtime archive、smoke client 和 smoke 创建的 containers 已移除。共享主机上的既有 containers 未被修改。
+
+### 剩余运行时验证
+
+- 更长时间的 Cloudflare multi-edge disconnect/reconnect soak。
+- macOS 和 Windows remote runtime regression。
+- 在具有 Podman 的主机上进行 Podman sandbox runtime smoke。
+
+## English
+
 ## 2026-12-01 Linux and Claude Code smoke
 
 ### Environment

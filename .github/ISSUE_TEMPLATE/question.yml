@@ -1,17 +1,17 @@
-name: Usage question
-description: Ask a support or configuration question
+name: "Usage question / 使用问题"
+description: "Ask a support or configuration question / 提出支持或配置问题"
 labels: [question]
 body:
   - type: textarea
     id: question
     attributes:
-      label: Question
-      description: Include the relevant redacted configuration shape and platform details.
+      label: "Question / 问题"
+      description: "Include the relevant redacted configuration shape and platform details. / 请包含相关的已脱敏配置结构和平台细节。"
     validations:
       required: true
   - type: checkboxes
     id: security
     attributes:
       options:
-        - label: This is not a security vulnerability.
+        - label: "This is not a security vulnerability. / 这不是安全漏洞。"
           required: true

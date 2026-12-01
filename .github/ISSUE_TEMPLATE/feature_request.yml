@@ -1,31 +1,31 @@
-name: Feature request
-description: Propose a focused enhancement
+name: "Feature request / 功能请求"
+description: "Propose a focused enhancement / 提出一个聚焦的功能增强"
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problem
-      description: Explain the user workflow or limitation, not only the desired implementation.
+      label: "Problem / 问题"
+      description: "Explain the user workflow or limitation, not only the desired implementation. / 请说明用户工作流或限制，而不是只描述期望的实现。"
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposal
-      description: Describe behavior, compatibility impact, and security/resource implications.
+      label: "Proposal / 提案"
+      description: "Describe behavior, compatibility impact, and security/resource implications. / 请描述行为、兼容性影响以及安全/资源影响。"
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives
-      description: List alternatives you considered.
+      label: "Alternatives / 备选方案"
+      description: "List alternatives you considered. / 请列出你考虑过的备选方案。"
     validations:
       required: false
   - type: checkboxes
     id: compatibility
     attributes:
       options:
-        - label: I understand that MCP tool names, schemas, annotations, and result shapes are compatibility-sensitive.
+        - label: "I understand that MCP tool names, schemas, annotations, and result shapes are compatibility-sensitive. / 我理解 MCP tool 名称、schemas、annotations 和 result shapes 涉及兼容性。"
           required: true

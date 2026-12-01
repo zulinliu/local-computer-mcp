@@ -1,3 +1,33 @@
+# Pull Request
+
+[中文](#中文) | [English](#english)
+
+## 中文
+
+## 摘要
+
+描述问题和聚焦的解决方案。
+
+## 验证
+
+- [ ] `npm ci`
+- [ ] `npm run typecheck`
+- [ ] `npm test`
+- [ ] `npm run build`
+- [ ] `npm audit --omit=dev`
+- [ ] 文档和 `CHANGELOG.md` 已更新
+- [ ] 未加入凭证、个人路径、tunnel 主机名或真实文件内容
+
+## 兼容性
+
+说明对 tool names/schemas、result shapes、configuration、安全行为、平台或升级的影响。如果没有影响，请填写 `None`。
+
+## 风险
+
+说明剩余风险及其可接受的原因；聚焦的文档/测试专用修改可填写 `Low risk`。
+
+## English
+
 ## Summary
 
 Describe the problem and the focused solution.
