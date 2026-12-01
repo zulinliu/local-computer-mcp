@@ -66,3 +66,37 @@ The temporary server and `cloudflared` processes were stopped. The one-off tunne
 - Longer Cloudflare multi-edge disconnect/reconnect soak.
 - macOS and Windows remote runtime regression.
 - Docker/Podman sandbox smoke on a host with a container runtime.
+
+## 2026-12-02 Linux Docker sandbox runtime smoke
+
+### Environment
+
+- Host: isolated Linux x86_64 NAS with Docker Engine 28.5.2.
+- Product runtime: Node.js 24.18.0.
+- MCP client: MCP SDK `Client` over stdio.
+- Sandbox image: locally available `t8y2/dbx:0.6.27`; Docker Hub was unreachable, so no image pull was required.
+- Test root: one temporary `/tmp` read/write directory.
+
+### Result
+
+| Check | Expected | Result |
+| --- | --- | --- |
+| MCP tool contract | 22 frozen tools exposed | PASS |
+| Filesystem MCP call | write and list sentinel files | PASS |
+| Docker shell | POSIX shell command saw the mounted workspace | PASS |
+| Network isolation | container network mode was `none`; route table was empty | PASS |
+| Resource limits | memory 128m, 1 CPU, PID limit 64, host uid/gid mapping | PASS |
+| Explicit kill | long-running container stopped and session ended | PASS |
+| Natural-exit kill race | Docker reported the already-exited container; kill still completed cleanly | PASS |
+
+The race regression is covered by `test/shellManager.test.ts`. Docker container startup has a short registration delay, so the smoke client polls `docker inspect` for up to 2.5 seconds before asserting limits.
+
+### Cleanup
+
+The isolated `/tmp` project, workspace, state, logs, uploaded runtime archive, smoke client, and smoke-created containers were removed. Pre-existing containers on the shared host were not modified.
+
+### Remaining runtime validation
+
+- Longer Cloudflare multi-edge disconnect/reconnect soak.
+- macOS and Windows remote runtime regression.
+- Podman sandbox runtime smoke on a host with Podman.

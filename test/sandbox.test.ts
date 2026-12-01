@@ -45,6 +45,7 @@ describe("shell sandbox", () => {
     expect(sandbox.executable).toBe("docker");
     expect(sandbox.containerName).toBe("local-computer-mcp-test-id");
     expect(sandbox.args).toEqual(expect.arrayContaining([
+      "--interactive",
       "--network", "none", "--memory", "512m", "--cpus", "1",
       "--pids-limit", "128", "--read-only",
       "--volume", `${resolvedWorkspace}:${resolvedWorkspace}`,

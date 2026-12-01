@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { AppError } from "../utils/errors.js";
+import { AppError, errorMessage } from "../utils/errors.js";
 import { resolveAccessPath } from "../fs/pathGuard.js";
 import { resolveShell } from "./shellResolver.js";
 import { buildArgvSpawnSpec, buildShellSpawnSpec } from "./shellSpawn.js";
@@ -323,6 +323,23 @@ export class ShellManager {
         });
       });
     } catch (error) {
+      if (session.sandbox && /not running|No such container/i.test(errorMessage(error))) {
+        await new Promise<void>((resolve) => {
+          if (session.status !== "running") {
+            resolve();
+            return;
+          }
+          const timer = setTimeout(() => resolve(), this.config.shell.killGraceMs);
+          session.child?.once("close", () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+        if (session.status === "running") {
+          throw new AppError("PROCESS_KILL_FAILED", `Failed to terminate shell session ${sessionId}`, error);
+        }
+        return this.publicSession(session);
+      }
       if (session.status === "running") {
         throw new AppError("PROCESS_KILL_FAILED", `Failed to terminate shell session ${sessionId}`, error);
       }

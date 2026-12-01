@@ -22,6 +22,7 @@ export function buildSandboxSpec(
     "--rm",
     "--pull=never",
     "--init",
+    "--interactive",
     "--name",
     `local-computer-mcp-${sessionId}`,
     "--workdir",

@@ -109,6 +109,4 @@ Status: M7.1-M7.4 implemented locally and covered by Linux regression.
 - per-subject active shell/search quotas.
 - stronger audit credential redaction and explicit OS-identity boundary.
 
-Runtime validation deferred to the final CI/remote phase:
-
-- Docker/Podman runtime smoke tests on a machine with a container runtime.
+Runtime validation completed for Docker on an isolated Linux NAS with Docker Engine 28.5.2 and a real MCP SDK stdio client. Podman runtime smoke remains deferred until a host with Podman is available.
