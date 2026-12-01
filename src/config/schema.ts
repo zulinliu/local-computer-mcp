@@ -97,6 +97,18 @@ export const configSchema = z.object({
       allowExternalKill: z.boolean().default(false)
     })
     .prefault({}),
+  sandbox: z
+    .object({
+      enabled: z.boolean().default(false),
+      provider: z.enum(["none", "docker", "podman"]).default("none"),
+      image: z.string().default(""),
+      network: z.enum(["none", "default"]).default("none"),
+      memory: z.string().default("512m"),
+      cpus: z.number().int().min(1).default(1),
+      pidsLimit: positiveInt.default(128),
+      extraArgs: z.array(z.string()).default([])
+    })
+    .prefault({}),
   auth: z
     .object({
       mode: authModeSchema.default("none"),

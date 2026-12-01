@@ -7,7 +7,8 @@ import { resolveAccessPath } from "../fs/pathGuard.js";
 import { resolveShell } from "./shellResolver.js";
 import { buildArgvSpawnSpec, buildShellSpawnSpec } from "./shellSpawn.js";
 import type { AppConfig } from "../config/loader.js";
-import type { ShellSelection, ShellSpawnSpec } from "../types.js";
+import { buildSandboxSpec } from "./sandbox.js";
+import type { SandboxMount, SandboxSpec, ShellSelection, ShellSpawnSpec } from "../types.js";
 
 export interface ShellSession {
   id: string;
@@ -32,6 +33,7 @@ interface InternalShellSession extends ShellSession {
   child?: ChildProcess;
   hardTimer?: NodeJS.Timeout;
   writeChain: Promise<void>;
+  sandbox?: SandboxSpec;
 }
 
 export interface ShellStartInput {
@@ -49,6 +51,7 @@ export interface ShellStartInput {
   callWaitTimeoutMs?: number;
   hardTimeoutMs?: number;
   env?: Record<string, string>;
+  sandboxMounts?: SandboxMount[];
 }
 
 interface SpawnEvent {
@@ -143,7 +146,19 @@ export class ShellManager {
     };
     this.active.set(id, session);
 
-    const child = spawn(spec.selection.executable, spec.args, {
+    const sandboxSpec = this.config.sandbox.enabled
+      ? buildSandboxSpec(
+          this.config,
+          spec,
+          input.sandboxMounts ?? [],
+          access.realPath,
+          id,
+          input.env
+        )
+      : undefined;
+    const spawnExecutable = sandboxSpec?.executable ?? spec.selection.executable;
+    const spawnArgs = sandboxSpec?.args ?? spec.args;
+    const child = spawn(spawnExecutable, spawnArgs, {
       cwd: access.realPath,
       env: whitelistEnvironment(this.config, input.env),
       stdio: ["pipe", "pipe", "pipe"],
@@ -152,6 +167,7 @@ export class ShellManager {
       windowsVerbatimArguments: spec.windowsVerbatimArguments
     });
     session.child = child;
+    session.sandbox = sandboxSpec;
     session.pid = child.pid ?? null;
 
     child.stdout?.setEncoding("utf8");
@@ -235,7 +251,9 @@ export class ShellManager {
     const session = this.internal(sessionId, ownerId);
     if (session.status !== "running" || !session.child || session.pid === null) return this.publicSession(session);
     try {
-      if (process.platform === "win32") {
+      if (session.sandbox) {
+        await this.runHelper(session.sandbox.provider, ["kill", session.sandbox.containerName]);
+      } else if (process.platform === "win32") {
         await this.runHelper("taskkill", ["/PID", String(session.pid), "/T", "/F"]);
       } else {
         process.kill(-session.pid, signal);
@@ -378,10 +396,11 @@ export class ShellManager {
   }
 
   private publicSession(session: InternalShellSession): ShellSession {
-    const { child: _child, hardTimer: _hardTimer, writeChain: _writeChain, ...rest } = session;
+    const { child: _child, hardTimer: _hardTimer, writeChain: _writeChain, sandbox: _sandbox, ...rest } = session;
     void _child;
     void _hardTimer;
     void _writeChain;
+    void _sandbox;
     return { ...rest, warnings: [...rest.warnings].slice(-50) };
   }
 }

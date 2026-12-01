@@ -49,3 +49,15 @@ export interface ShellSpawnSpec {
   args: string[];
   windowsVerbatimArguments?: boolean;
 }
+
+export interface SandboxMount {
+  hostPath: string;
+  containerPath: string;
+}
+
+export interface SandboxSpec {
+  provider: "docker" | "podman";
+  executable: string;
+  args: string[];
+  containerName: string;
+}
