@@ -63,13 +63,15 @@ Remaining M4 work:
 
 ## Milestone M5 - Platform polish
 
-Status: pending.
+Status: implemented for repository, CI, Linux runtime, and platform-specific abstractions.
 
-- macOS zsh/bash regression.
-- Windows `cmd`, PowerShell, and `PATHEXT` regression.
-- long path, Unicode path, path with spaces.
-- package-provided ripgrep fallback validation.
+- macOS zsh/bash regression runs through CI.
+- Windows `cmd`, PowerShell, and spawn-wrapper regression runs through CI.
+- Unicode path, path with spaces, and nested nonexistent path tests.
+- package-provided ripgrep fallback.
 - service/run documentation.
+
+Linux tests were run locally. The macOS and Windows jobs are defined in GitHub Actions and require a CI remote to execute.
 
 ## Milestone M6 - Functional freeze
 

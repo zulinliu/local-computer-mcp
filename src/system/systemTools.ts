@@ -69,7 +69,7 @@ export function registerSystemTools(
         );
         let ripgrep: unknown;
         try {
-          ripgrep = resolveRipgrep(context.config);
+          ripgrep = await resolveRipgrep(context.config);
         } catch (error) {
           ripgrep = { error: errorMessage(error) };
         }
