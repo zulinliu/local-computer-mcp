@@ -1,0 +1,357 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { AppError } from "../utils/errors.js";
+import { resolveAccessPath } from "../fs/pathGuard.js";
+import { resolveShell } from "./shellResolver.js";
+import { buildArgvSpawnSpec, buildShellSpawnSpec } from "./shellSpawn.js";
+import type { AppConfig } from "../config/loader.js";
+import type { ShellSelection, ShellSpawnSpec } from "../types.js";
+
+export interface ShellSession {
+  id: string;
+  status: "running" | "completed" | "timeout" | "killed" | "error";
+  command: string;
+  argv?: string[];
+  cwd: string;
+  rootName: string;
+  shell: ShellSelection;
+  pid: number | null;
+  exitCode: number | null;
+  signal: NodeJS.Signals | null;
+  startedAt: number;
+  endedAt?: number;
+  spoolPath: string;
+  spoolBytes: number;
+  warnings: string[];
+}
+
+interface InternalShellSession extends ShellSession {
+  child?: ChildProcess;
+  hardTimer?: NodeJS.Timeout;
+  writeChain: Promise<void>;
+}
+
+export interface ShellStartInput {
+  cwd: string;
+  command?: string;
+  argv?: string[];
+  shell?: {
+    family?: ShellSelection["family"];
+    executable?: string;
+    login?: boolean;
+    profile?: boolean;
+  };
+  background?: boolean;
+  callWaitTimeoutMs?: number;
+  hardTimeoutMs?: number;
+  env?: Record<string, string>;
+}
+
+interface SpawnEvent {
+  seq: number;
+  stream: "stdout" | "stderr" | "system";
+  text: string;
+  bytes: number;
+}
+
+function whitelistEnvironment(config: AppConfig, additions: Record<string, string> = {}): NodeJS.ProcessEnv {
+  if (process.platform === "win32") {
+    const keys = [
+      "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "PATH", "TEMP", "TMP", "USERPROFILE",
+      "APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
+      "ALLUSERSPROFILE", "COMPUTERNAME", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH",
+      "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS"
+    ];
+    const env: Record<string, string> = {};
+    for (const key of keys) {
+      const match = Object.keys(process.env).find((candidate) => candidate.toLowerCase() === key.toLowerCase());
+      const value = match ? process.env[match] : undefined;
+      if (value !== undefined) env[key] = value;
+    }
+    Object.assign(env, additions);
+    return env;
+  }
+
+  const keys = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR"];
+  const env: Record<string, string> = {};
+  for (const key of keys) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  Object.assign(env, additions);
+  return env;
+}
+
+export class ShellManager {
+  private readonly active = new Map<string, InternalShellSession>();
+  private readonly completed = new Map<string, InternalShellSession>();
+
+  constructor(private readonly config: AppConfig) {}
+
+  async start(input: ShellStartInput): Promise<ShellSession> {
+    if (this.active.size >= this.config.shell.maxActiveSessions) {
+      throw new AppError("SHELL_SESSION_LIMIT", `Active shell session limit reached: ${this.config.shell.maxActiveSessions}`);
+    }
+    const access = await resolveAccessPath(this.config, input.cwd, { mode: "rw", mustExist: true });
+    const info = await fs.stat(access.realPath);
+    if (!info.isDirectory()) throw new AppError("PATH_INVALID", `Shell cwd is not a directory: ${access.realPath}`);
+
+    let spec: ShellSpawnSpec;
+    let displayCommand: string;
+    if (input.argv) {
+      if (input.command !== undefined) throw new AppError("PATH_INVALID", "Use either argv or command, not both");
+      if (input.argv.length === 0) throw new AppError("PATH_INVALID", "argv cannot be empty");
+      spec = buildArgvSpawnSpec(input.argv[0]!, input.argv.slice(1));
+      displayCommand = input.argv.map((item) => JSON.stringify(item)).join(" ");
+    } else if (typeof input.command === "string") {
+      const selection = (await resolveShell(
+        this.config.shell.defaultExecutable,
+        this.config.shell.defaultFamily,
+        input.shell
+      )).selection;
+      spec = buildShellSpawnSpec(selection, input.command);
+      displayCommand = input.command;
+    } else {
+      throw new AppError("PATH_INVALID", "Either argv or command is required");
+    }
+
+    await this.assertGlobalSpoolCapacity(0);
+    const id = randomUUID();
+    const spoolPath = path.join(this.config.stateDir, "shell", `${id}.jsonl`);
+    await fs.writeFile(spoolPath, "", { mode: 0o600 });
+    const session: InternalShellSession = {
+      id,
+      status: "running",
+      command: displayCommand,
+      argv: input.argv ?? undefined,
+      cwd: access.realPath,
+      rootName: access.root.name,
+      shell: spec.selection,
+      pid: null,
+      exitCode: null,
+      signal: null,
+      startedAt: Date.now(),
+      spoolPath,
+      spoolBytes: 0,
+      warnings: [],
+      writeChain: Promise.resolve()
+    };
+    this.active.set(id, session);
+
+    const child = spawn(spec.selection.executable, spec.args, {
+      cwd: access.realPath,
+      env: whitelistEnvironment(this.config, input.env),
+      stdio: ["pipe", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+      windowsHide: true,
+      windowsVerbatimArguments: spec.windowsVerbatimArguments
+    });
+    session.child = child;
+    session.pid = child.pid ?? null;
+
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    child.stdout?.on("data", (text: string) => void this.appendOutput(session, "stdout", text));
+    child.stderr?.on("data", (text: string) => void this.appendOutput(session, "stderr", text));
+    child.on("error", (error) => {
+      session.status = "error";
+      session.warnings.push(error.message);
+      void this.appendOutput(session, "system", `${error.message}\n`);
+    });
+    child.on("close", (code, signal) => {
+      if (session.hardTimer) clearTimeout(session.hardTimer);
+      if (session.status === "running") session.status = "completed";
+      session.exitCode = code;
+      session.signal = signal;
+      session.endedAt = Date.now();
+      this.active.delete(id);
+      const completedSession: InternalShellSession = {
+        ...session,
+        child: undefined,
+        hardTimer: undefined,
+        writeChain: Promise.resolve()
+      };
+      this.completed.set(id, completedSession);
+      while (this.completed.size > this.config.shell.maxCompletedHistory) {
+        const oldest = this.completed.keys().next().value;
+        if (!oldest) break;
+        this.completed.delete(oldest);
+      }
+    });
+
+    const hardTimeoutMs = Math.min(input.hardTimeoutMs ?? this.config.shell.hardTimeoutMs, this.config.shell.maxHardTimeoutMs);
+    if (!input.background && hardTimeoutMs > 0) {
+      session.hardTimer = setTimeout(() => {
+        session.status = "timeout";
+        session.warnings.push("Process reached hardTimeoutMs and was terminated");
+        void this.killSession(id, "SIGTERM");
+      }, hardTimeoutMs);
+    }
+
+    if (!input.background) {
+      const waitMs = Math.min(input.callWaitTimeoutMs ?? this.config.shell.callWaitTimeoutMs, 50_000);
+      await Promise.race([
+        new Promise<void>((resolve) => child.once("close", resolve)),
+        new Promise<void>((resolve) => setTimeout(resolve, waitMs))
+      ]);
+    }
+    return this.publicSession(session);
+  }
+
+  get(sessionId: string): ShellSession {
+    return this.publicSession(this.internal(sessionId));
+  }
+
+  list(): ShellSession[] {
+    return [...this.active.values(), ...this.completed.values()].map((session) => this.publicSession(session));
+  }
+
+  async write(sessionId: string, input: string): Promise<ShellSession> {
+    const session = this.internal(sessionId);
+    if (!session.child?.stdin || session.child.stdin.destroyed) {
+      throw new AppError("SHELL_SESSION_NOT_FOUND", `Shell stdin is closed: ${sessionId}`);
+    }
+    const payload = input.endsWith("\n") ? input : `${input}\n`;
+    session.writeChain = session.writeChain.then(() =>
+      new Promise<void>((resolve, reject) => {
+        session.child?.stdin?.write(payload, (error) => error ? reject(error) : resolve());
+      })
+    ).catch((error) => {
+      session.warnings.push(`stdin write failed: ${String(error)}`);
+    });
+    await session.writeChain;
+    return this.publicSession(session);
+  }
+
+  async killSession(sessionId: string, signal: NodeJS.Signals = "SIGTERM"): Promise<ShellSession> {
+    const session = this.internal(sessionId);
+    if (session.status !== "running" || !session.child || session.pid === null) return this.publicSession(session);
+    try {
+      if (process.platform === "win32") {
+        await this.runHelper("taskkill", ["/PID", String(session.pid), "/T", "/F"]);
+      } else {
+        process.kill(-session.pid, signal);
+      }
+    } catch (error) {
+      if (session.status === "running") {
+        throw new AppError("PROCESS_KILL_FAILED", `Failed to terminate shell session ${sessionId}`, error);
+      }
+    }
+    return this.publicSession(session);
+  }
+
+  async killExternal(pid: number, signal: NodeJS.Signals = "SIGTERM"): Promise<void> {
+    if (!this.config.process.allowExternalKill) {
+      throw new AppError("EXTERNAL_KILL_DISABLED", "process.allowExternalKill is false");
+    }
+    if (!Number.isSafeInteger(pid) || pid <= 1) {
+      throw new AppError("PROCESS_NOT_FOUND", "Invalid external PID");
+    }
+    const owned = [...this.active.values(), ...this.completed.values()].find((session) => session.pid === pid);
+    if (owned) return void (await this.killSession(owned.id, signal));
+    try {
+      if (process.platform === "win32") await this.runHelper("taskkill", ["/PID", String(pid), "/T", "/F"]);
+      else process.kill(pid, signal);
+    } catch (error) {
+      throw new AppError("PROCESS_KILL_FAILED", `Failed to kill PID ${pid}`, error);
+    }
+  }
+
+  async read(
+    sessionId: string,
+    cursor = 0,
+    maxLines = this.config.shell.readDefaultLines
+  ): Promise<{ session: ShellSession; events: SpawnEvent[]; nextCursor: string | null; truncated: boolean }> {
+    const session = this.internal(sessionId);
+    const offset = Math.max(0, cursor);
+    const bytesToRead = Math.min(session.spoolBytes - offset, 4 * 1024 * 1024);
+    if (bytesToRead <= 0) {
+      return { session: this.publicSession(session), events: [], nextCursor: null, truncated: false };
+    }
+    const handle = await fs.open(session.spoolPath, "r");
+    try {
+      const buffer = Buffer.alloc(Math.min(bytesToRead, 2 * 1024 * 1024));
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
+      const text = buffer.subarray(0, bytesRead).toString("utf8");
+      const lines = text.split(/\r?\n/).filter(Boolean).slice(0, maxLines);
+      const events = lines.map((line) => JSON.parse(line) as SpawnEvent);
+      const consumed = lines.reduce((sum, line) => sum + Buffer.byteLength(line + "\n"), 0);
+      const nextCursor = offset + consumed;
+      return {
+        session: this.publicSession(session),
+        events,
+        nextCursor: nextCursor < session.spoolBytes ? String(nextCursor) : null,
+        truncated: lines.length >= maxLines || nextCursor < session.spoolBytes
+      };
+    } finally {
+      await handle.close();
+    }
+  }
+
+  async spoolUsage(): Promise<{ bytes: number; limit: number }> {
+    let bytes = 0;
+    const directory = path.join(this.config.stateDir, "shell");
+    for (const name of await fs.readdir(directory)) {
+      if (!name.endsWith(".jsonl")) continue;
+      bytes += (await fs.stat(path.join(directory, name))).size;
+    }
+    return { bytes, limit: this.config.shell.globalSpoolBytes };
+  }
+
+  private internal(sessionId: string): InternalShellSession {
+    const session = this.active.get(sessionId) ?? this.completed.get(sessionId);
+    if (!session) throw new AppError("SHELL_SESSION_NOT_FOUND", `Shell session not found: ${sessionId}`);
+    return session;
+  }
+
+  private async appendOutput(session: InternalShellSession, stream: SpawnEvent["stream"], text: string): Promise<void> {
+    if (!text) return;
+    const bytes = Buffer.byteLength(text);
+    const remaining = this.config.shell.outputRetentionBytes - session.spoolBytes;
+    if (remaining <= 0) {
+      session.warnings.push("outputRetentionBytes reached");
+      return;
+    }
+    const truncatedText = bytes > remaining ? text.slice(0, Math.max(0, remaining)) : text;
+    const event: SpawnEvent = {
+      seq: session.spoolBytes,
+      stream,
+      text: truncatedText,
+      bytes: Buffer.byteLength(truncatedText)
+    };
+    const line = `${JSON.stringify(event)}\n`;
+    session.writeChain = session.writeChain
+      .then(async () => {
+        await fs.appendFile(session.spoolPath, line, { mode: 0o600 });
+        session.spoolBytes += Buffer.byteLength(line);
+      })
+      .catch((error) => {
+        session.warnings.push(`spool write failed: ${String(error)}`);
+      });
+    await session.writeChain;
+  }
+
+  private async assertGlobalSpoolCapacity(additionalBytes: number): Promise<void> {
+    const usage = await this.spoolUsage();
+    if (usage.bytes + additionalBytes >= usage.limit) {
+      throw new AppError("OPERATION_FAILED", "Global shell spool limit reached; clean old state or increase globalSpoolBytes");
+    }
+  }
+
+  private async runHelper(command: string, args: string[]): Promise<string> {
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const { stdout } = await promisify(execFile)(command, args, { windowsHide: true });
+    return stdout;
+  }
+
+  private publicSession(session: InternalShellSession): ShellSession {
+    const { child: _child, hardTimer: _hardTimer, writeChain: _writeChain, ...rest } = session;
+    void _child;
+    void _hardTimer;
+    void _writeChain;
+    return { ...rest, warnings: [...rest.warnings].slice(-50) };
+  }
+}

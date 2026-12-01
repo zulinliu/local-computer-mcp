@@ -1,0 +1,74 @@
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { AppError, errorMessage } from "../utils/errors.js";
+import { resolveExecutable, isWindows } from "../utils/fsPaths.js";
+import { resolveRipgrep } from "../search/searchManager.js";
+import { resolveShell } from "../shell/shellResolver.js";
+import { spoolAndAuditStatus } from "./fsStatus.js";
+import type { AppConfig } from "../config/loader.js";
+
+export interface DoctorReport {
+  ok: boolean;
+  configPath: string;
+  checks: Array<{ name: string; ok: boolean; value?: unknown; error?: string }>;
+}
+
+export async function runDoctor(config: AppConfig): Promise<DoctorReport> {
+  const checks: DoctorReport["checks"] = [];
+  checks.push({
+    name: "platform",
+    ok: true,
+    value: { platform: process.platform, arch: process.arch, release: os.release() }
+  });
+  checks.push({ name: "node", ok: Number(process.versions.node.split(".")[0]) >= 22, value: process.version });
+
+  for (const root of config.roots) {
+    try {
+      const info = await fs.stat(root.realPath);
+      const writable = await fs.access(root.realPath, fs.constants.W_OK).then(() => true).catch(() => false);
+      checks.push({
+        name: `root:${root.name}`,
+        ok: info.isDirectory(),
+        value: {
+          path: root.realPath,
+          mode: root.mode,
+          isDirectory: info.isDirectory(),
+          writable
+        }
+      });
+    } catch (error) {
+      checks.push({ name: `root:${root.name}`, ok: false, error: errorMessage(error) });
+    }
+  }
+
+  try {
+    const ripgrep = resolveRipgrep(config);
+    checks.push({ name: "ripgrep", ok: true, value: ripgrep });
+  } catch (error) {
+    checks.push({ name: "ripgrep", ok: false, error: errorMessage(error) });
+  }
+
+  try {
+    const shell = await resolveShell(config.shell.defaultExecutable, config.shell.defaultFamily);
+    checks.push({ name: "shell", ok: true, value: shell });
+  } catch (error) {
+    checks.push({ name: "shell", ok: false, error: errorMessage(error) });
+  }
+
+  const cloudflared = resolveExecutable(isWindows() ? "cloudflared.exe" : "cloudflared");
+  checks.push({
+    name: "cloudflared",
+    ok: cloudflared !== null,
+    value: cloudflared ? { path: cloudflared } : "not found; only required for tunnel --quick"
+  });
+
+  const storage = await spoolAndAuditStatus(config);
+  checks.push({ name: "storage", ok: storage.ok, value: storage });
+
+  return {
+    ok: checks.every((check) => check.ok || check.name === "cloudflared"),
+    configPath: config.configPath,
+    checks
+  };
+}
