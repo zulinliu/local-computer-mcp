@@ -96,6 +96,13 @@ export class ShellManager {
   constructor(private readonly config: AppConfig) {}
 
   async start(input: ShellStartInput): Promise<ShellSession> {
+    const ownedActive = [...this.active.values()].filter((session) => session.ownerId === input.ownerId).length;
+    if (ownedActive >= this.config.security.maxActiveShellSessionsPerSubject) {
+      throw new AppError(
+        "SHELL_SESSION_LIMIT",
+        `Active shell session limit reached for subject: ${this.config.security.maxActiveShellSessionsPerSubject}`
+      );
+    }
     if (this.active.size >= this.config.shell.maxActiveSessions) {
       throw new AppError("SHELL_SESSION_LIMIT", `Active shell session limit reached: ${this.config.shell.maxActiveSessions}`);
     }

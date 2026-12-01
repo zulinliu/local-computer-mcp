@@ -150,7 +150,9 @@ export const configSchema = z.object({
           approvalFile: z.string().default("approvals.json"),
           maxAgeMs: positiveInt.default(24 * 60 * 60 * 1000)
         })
-        .prefault({})
+        .prefault({}),
+      maxActiveShellSessionsPerSubject: positiveInt.default(4),
+      maxActiveSearchSessionsPerSubject: positiveInt.default(2)
     })
     .prefault({}),
   audit: z

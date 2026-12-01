@@ -75,6 +75,13 @@ export class SearchManager {
   constructor(private readonly config: AppConfig) {}
 
   async start(input: SearchInput): Promise<SearchSession> {
+    const ownedActive = [...this.sessions.values()].filter((session) => session.ownerId === input.ownerId).length;
+    if (ownedActive >= this.config.security.maxActiveSearchSessionsPerSubject) {
+      throw new AppError(
+        "SEARCH_SESSION_LIMIT",
+        `Active search session limit reached for subject: ${this.config.security.maxActiveSearchSessionsPerSubject}`
+      );
+    }
     if (this.sessions.size >= this.config.search.maxActiveSessions) {
       throw new AppError("SEARCH_SESSION_LIMIT", `Active search session limit reached: ${this.config.search.maxActiveSessions}`);
     }

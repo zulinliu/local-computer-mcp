@@ -249,7 +249,7 @@ Tool annotations declare read-only, destructive, and open-world hints.
 
 ## Audit
 
-Audit logs are JSONL under the config state directory. Default limits are 10 MiB per file and five retained files. Logs include transport, tool, args, decision, duration, result summary, and session id. Full file bodies and full stdout/stderr are not logged. Basic redaction is applied to secret-shaped values.
+Audit logs are JSONL under the config state directory. Default limits are 10 MiB per file and five retained files. Logs include transport, subject, tool, args, decision, duration, result summary, and session id. Full file bodies and full stdout/stderr are not logged. Redaction covers common bearer/JWT, AWS, Google API, Slack, URL-userinfo, API-token, private-key, and password-key shapes; it cannot reliably redact arbitrary credentials embedded in command text.
 
 Audit is debugging infrastructure, not an authentication or authorization boundary.
 
@@ -286,6 +286,8 @@ Security now has two explicit layers:
 2. Tool authorization. A shared `SecurityPolicy` checks tool scope, subject root subset, per-subject/tool fixed-window rate limit, and command policy before tool execution. Shell/search sessions record the subject owner, and manager APIs enforce owner identity for read/write/list/stop/kill operations.
 
 Subjects are server-configured identities, not operating-system users. Stdio is the trusted local owner because it already inherits the launcher's OS identity. HTTP bearer identities may be scoped to a subset of roots and tool scopes. Cloudflare Access JWT signature, issuer, audience, and configured identity mapping are verified with the provider JWKS.
+
+Per-subject quotas cap active shell and search sessions in addition to global manager limits. This prevents one authenticated identity from consuming the entire session pool. Filesystem/search tools and non-sandbox shells continue to run with the server process OS identity; container sandboxing maps the server's primary POSIX uid/gid, but does not perform per-HTTP-subject OS-user delegation.
 
 The command policy is an application-level guardrail evaluated when a shell/search session is started. It does not parse subsequent stdin written through `shell_write`; interactive shells can therefore execute stdin text that was not passed through policy. This limitation is the reason interactive-shell approval and OS sandboxing remain required later M7 work. Shell commands still inherit the server process's OS permissions. OS sandboxing, delegated OS users, approval workflows, and stronger remote profiles remain later M7 work.
 

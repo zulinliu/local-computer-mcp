@@ -121,7 +121,9 @@ Override with `--config <path>`.
       "enabled": false,
       "approvalFile": "approvals.json",
       "maxAgeMs": 86400000
-    }
+    },
+    "maxActiveShellSessionsPerSubject": 4,
+    "maxActiveSearchSessionsPerSubject": 2
   },
   "audit": {
     "enabled": true,

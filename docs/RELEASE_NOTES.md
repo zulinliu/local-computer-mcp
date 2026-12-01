@@ -56,11 +56,13 @@ Any tool addition, removal, argument change, annotation change, or result-shape 
 - HTTP bearer tokens support inline subjects or a separate JSON token file.
 - Cloudflare Access JWTs verify signature, issuer, audience, and configured identity mapping.
 - Subjects have scopes and optional configured-root subsets.
+- Per-subject active shell/search quotas prevent one subject from consuming the global session pool.
 - Shell/search sessions are isolated by subject; rate limits are enforced before execution. Shell command policy is evaluated at `shell_start`, not for later `shell_write` stdin.
 - Optional command approval binds each `shell_start` invocation to a local subject, SHA-256 digest, and expiry.
 - Optional Docker/Podman sandboxing applies to shell sessions only, with configured root mounts preserving `ro`/`rw` modes, networking disabled by default, CPU/memory/PID limits, and POSIX host uid/gid when available.
 - This is still not an OS sandbox; commands inherit the server process's OS permissions.
 - Filesystem/search tools and disabled-sandbox shells inherit the server process's OS permissions.
+- Audit redaction covers common credential shapes but cannot reliably redact arbitrary credentials embedded in command text.
 - Interactive shells started with a permitted command can execute policy-unreviewed stdin text.
 
 ## Known limitations

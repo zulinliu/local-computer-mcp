@@ -99,6 +99,13 @@ Status: M7.1 implemented locally and covered by Linux regression.
 - doctor auth validation.
 - command approval records with subject, SHA-256 digest, and expiry.
 - optional Docker/Podman shell sandbox with root mounts and resource/network limits.
+- per-subject active shell/search quotas.
+- stronger audit credential redaction and explicit OS-identity boundary.
+
+Runtime validation deferred to the final CI/remote phase:
+
+- macOS and Windows CI.
+- Docker/Podman runtime smoke tests on a machine with a container runtime.
 
 Remaining M7 work:
 
