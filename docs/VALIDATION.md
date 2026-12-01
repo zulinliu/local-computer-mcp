@@ -59,7 +59,7 @@ Verified:
 
 ### Cleanup
 
-The temporary server and `cloudflared` processes were stopped. The one-off tunnel was cleaned up and deleted. The test token and workspace remain only in a temporary directory outside the repository.
+The temporary server and `cloudflared` processes were stopped. The one-off tunnel, test token, workspace, and tunnel credentials file were deleted after validation. Cloudflare's `route dns` command creates but does not delete the temporary CNAME; it points to the deleted tunnel and therefore cannot reach an origin.
 
 ### Remaining runtime validation
 
