@@ -1,0 +1,168 @@
+import { randomUUID } from "node:crypto";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { AuditLogger } from "./audit/auditLogger.js";
+import { registerFilesystemTools, type ServerContext } from "./fs/fsTools.js";
+import { registerSearchTools } from "./search/searchTools.js";
+import { SearchManager } from "./search/searchManager.js";
+import { ShellManager } from "./shell/shellManager.js";
+import { registerSystemTools } from "./system/systemTools.js";
+import type { AppConfig } from "./config/loader.js";
+
+export interface Managers {
+  search: SearchManager;
+  shell: ShellManager;
+}
+
+export function createManagers(config: AppConfig): Managers {
+  return {
+    search: new SearchManager(config),
+    shell: new ShellManager(config)
+  };
+}
+
+function createMcpServer(context: ServerContext, managers: Managers): McpServer {
+  const server = new McpServer(
+    { name: context.config.server.name, version: context.config.server.version },
+    { capabilities: { tools: {} } }
+  );
+  registerFilesystemTools(server, context);
+  registerSearchTools(server, context, managers.search);
+  registerSystemTools(server, context, managers.shell, managers.search);
+  return server;
+}
+
+export async function runStdioServer(config: AppConfig, managers: Managers): Promise<void> {
+  const context: ServerContext = {
+    config,
+    audit: new AuditLogger(
+      config.logDir,
+      config.audit.enabled,
+      config.audit.maxFileSizeBytes,
+      config.audit.maxFiles
+    ),
+    transport: "stdio",
+    mcpSessionId: "stdio"
+  };
+  const server = createMcpServer(context, managers);
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  process.stderr.write(`local-computer-mcp listening on stdio (${process.pid})\n`);
+}
+
+interface HttpServerSession {
+  transport: StreamableHTTPServerTransport;
+  server: McpServer;
+}
+
+export async function runHttpServer(
+  config: AppConfig,
+  managers: Managers,
+  options: { host: string; port: number }
+): Promise<void> {
+  const { default: http } = await import("node:http");
+  const sessions = new Map<string, HttpServerSession>();
+  const httpServer = http.createServer(async (request, response) => {
+    try {
+      if (!request.url || new URL(request.url, "http://localhost").pathname !== "/mcp") {
+        response.writeHead(404).end();
+        return;
+      }
+      const sessionId = request.headers["mcp-session-id"];
+      const sessionIdValue = Array.isArray(sessionId) ? sessionId[0] : sessionId;
+      if (request.method === "POST") {
+        const body = await readBody(request);
+        let parsedBody: unknown;
+        try {
+          parsedBody = JSON.parse(body);
+        } catch {
+          response.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({
+            jsonrpc: "2.0",
+            error: { code: -32700, message: "Parse error" },
+            id: null
+          }));
+          return;
+        }
+        const message = parsedBody as { method?: string; id?: unknown; params?: { _meta?: { progressToken?: unknown } } };
+        const existing = sessionIdValue ? sessions.get(sessionIdValue) : undefined;
+        if (existing) {
+          await existing.transport.handleRequest(request, response, parsedBody);
+          return;
+        }
+        if (message.method !== "initialize") {
+          response.writeHead(400).end("Bad Request: missing MCP session");
+          return;
+        }
+        const audit = new AuditLogger(
+          config.logDir,
+          config.audit.enabled,
+          config.audit.maxFileSizeBytes,
+          config.audit.maxFiles
+        );
+        const context: ServerContext = {
+          config,
+          audit,
+          transport: "http",
+          mcpSessionId: "pending"
+        };
+        const server = createMcpServer(context, managers);
+        const transport = new StreamableHTTPServerTransport({
+          sessionIdGenerator: () => randomUUID(),
+          onsessioninitialized: (newSessionId) => {
+            context.mcpSessionId = newSessionId;
+            sessions.set(newSessionId, { transport, server });
+            process.stderr.write(`local-computer-mcp HTTP session initialized: ${newSessionId}\n`);
+          }
+        });
+        transport.onclose = () => {
+          const closedId = transport.sessionId;
+          if (closedId) sessions.delete(closedId);
+          void server.close();
+        };
+        await server.connect(transport);
+        await transport.handleRequest(request, response, parsedBody);
+        return;
+      }
+      if (!sessionIdValue || !sessions.has(sessionIdValue)) {
+        response.writeHead(404).end();
+        return;
+      }
+      const session = sessions.get(sessionIdValue)!;
+      if (request.method === "GET" || request.method === "DELETE") {
+        await session.transport.handleRequest(request, response);
+        return;
+      }
+      response.writeHead(405).end();
+    } catch (error) {
+      process.stderr.write(`HTTP error: ${String(error)}\n`);
+      if (!response.headersSent) response.writeHead(500).end();
+      else response.end();
+    }
+  });
+
+  httpServer.on("clientError", (_error, socket) => {
+    socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once("error", reject);
+    httpServer.listen(options.port, options.host, () => resolve());
+  });
+  process.stderr.write(
+    `local-computer-mcp HTTP listening on http://${options.host}:${options.port}/mcp (${process.pid})\n`
+  );
+}
+
+async function readBody(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
+    size += buffer.length;
+    if (size > 10 * 1024 * 1024) throw new Error("MCP request body exceeds 10 MiB");
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}

@@ -1,0 +1,38 @@
+{
+  "name": "local-computer-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-platform MCP server for controlled local filesystem, search, shell, and process access",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "local-computer-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsc --build",
+    "clean": "node scripts/clean.mjs",
+    "dev": "tsx src/cli.ts",
+    "start": "npm run build && node dist/cli.js stdio",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "jsonc-parser": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.14"
+  }
+}
