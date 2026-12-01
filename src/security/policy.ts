@@ -78,7 +78,7 @@ export class SecurityPolicy {
   }
 
   private assertCommandPolicy(args: unknown): void {
-    const input = args as { command?: string; argv?: string[] };
+    const input = args as { command?: string; argv?: string[]; cwd?: string; env?: Record<string, string> };
     if (input.argv) {
       if (input.command !== undefined) throw new AppError("PATH_INVALID", "Use either argv or command, not both");
       this.assertPolicyText(input.argv.join(" "));
@@ -105,18 +105,31 @@ export class SecurityPolicy {
   private assertCommandApproval(subject: Subject, args: unknown): void {
     const settings = this.config.security.commandApproval;
     if (!settings.enabled) return;
-    const input = args as { command?: string; argv?: string[] };
+    const input = args as {
+      command?: string;
+      argv?: string[];
+      cwd?: string;
+      env?: Record<string, string>;
+    };
     if (input.argv) {
       if (input.command !== undefined) return;
-      this.requireApproval(subject, input.argv.join(" "));
+      this.requireApproval(subject, { argv: input.argv, cwd: input.cwd, env: input.env });
       return;
     }
-    if (typeof input.command === "string") this.requireApproval(subject, input.command);
+    if (typeof input.command === "string") {
+      this.requireApproval(subject, { command: input.command, cwd: input.cwd, env: input.env });
+    }
   }
 
-  private requireApproval(subject: Subject, command: string): void {
+  private requireApproval(
+    subject: Subject,
+    invocation: { command?: string; argv?: string[]; cwd?: string; env?: Record<string, string> }
+  ): void {
     const settings = this.config.security.commandApproval;
-    const digest = createHash("sha256").update(command, "utf8").digest("hex");
+    const normalizedEnv = Object.entries(invocation.env ?? {}).sort(([left], [right]) => left.localeCompare(right));
+    const digest = createHash("sha256")
+      .update(JSON.stringify({ ...invocation, env: Object.fromEntries(normalizedEnv) }), "utf8")
+      .digest("hex");
     const approvalPath = path.isAbsolute(settings.approvalFile)
       ? settings.approvalFile
       : path.resolve(this.config.configDir, settings.approvalFile);

@@ -107,7 +107,9 @@ describe("MCP HTTP security", () => {
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
     const command = "printf approved";
-    const digest = createHash("sha256").update(command, "utf8").digest("hex");
+    const digest = createHash("sha256")
+      .update(JSON.stringify({ command, cwd: workspace, env: {} }), "utf8")
+      .digest("hex");
     await writeFile(path.join(directory, "approvals.json"), JSON.stringify([
       { subjectId: "limited", commandDigest: digest, approvedAt: new Date().toISOString() }
     ]));
@@ -134,6 +136,39 @@ describe("MCP HTTP security", () => {
       arguments: { cwd: workspace, command: "printf denied" }
     });
     expect(unapproved.result.structuredContent.error.code).toBe("APPROVAL_REQUIRED");
+  });
+
+  it("binds argv approval records to argv boundaries", async () => {
+    const workspace = path.join(directory, "workspace");
+    await mkdir(workspace);
+    const argv = ["node", "-e", "process.stdout.write('approved')"];
+    const digest = createHash("sha256")
+      .update(JSON.stringify({ argv, cwd: workspace, env: {} }), "utf8")
+      .digest("hex");
+    await writeFile(path.join(directory, "approvals.json"), JSON.stringify([
+      { subjectId: "limited", commandDigest: digest, approvedAt: new Date().toISOString() }
+    ]));
+    const configPath = path.join(directory, "config.jsonc");
+    await writeFile(configPath, JSON.stringify({
+      roots: [{ name: "work", path: workspace, mode: "rw" }],
+      auth: {
+        mode: "bearer",
+        subjects: [{ id: "limited", token: "limited-token-16", scopes: ["shell:run"] }]
+      },
+      security: { commandApproval: { enabled: true } }
+    }));
+    await startServer(configPath);
+    const sessionId = await initializeSession("limited-token-16");
+    const approved = await rpc(sessionId, 3, "tools/call", {
+      name: "shell_start",
+      arguments: { cwd: workspace, argv }
+    });
+    expect(approved.result.structuredContent.ok).toBe(true);
+    const collision = await rpc(sessionId, 4, "tools/call", {
+      name: "shell_start",
+      arguments: { cwd: workspace, argv: ["node -e process.stdout.write('approved')"] }
+    });
+    expect(collision.result.structuredContent.error.code).toBe("APPROVAL_REQUIRED");
   });
 
   it("requires and validates bearer tokens before MCP sessions", async () => {
