@@ -6,6 +6,19 @@ import { loadConfig } from "../src/config/loader.js";
 import { resolveAccessPath } from "../src/fs/pathGuard.js";
 
 describe("path guard", () => {
+  it("resolves nested non-existent paths to the correct remainder", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-paths-"));
+    const workspace = path.join(directory, "workspace");
+    await mkdir(workspace, { recursive: true });
+    await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
+      roots: [{ name: "work", path: workspace, mode: "rw" }]
+    }));
+    const config = await loadConfig(path.join(directory, "config.jsonc"));
+    const resolved = await resolveAccessPath(config, path.join(workspace, "a", "b", "c", "file.txt"));
+    expect(resolved.exists).toBe(false);
+    expect(resolved.realPath).toBe(path.join(workspace, "a", "b", "c", "file.txt"));
+  });
+
   it("supports Unicode and spaces", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-paths-"));
     const root = path.join(directory, "项目 空间", "deeply nested space");

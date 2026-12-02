@@ -42,7 +42,7 @@ async function nearestExistingParent(target: string): Promise<{ parent: string; 
   while (true) {
     try {
       await fs.stat(parent);
-      return { parent, remainder: suffixes.reverse().join("") };
+      return { parent, remainder: suffixes.join("") };
     } catch (error) {
       const filesystemError = error as NodeJS.ErrnoException;
       if (filesystemError.code && !["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(filesystemError.code)) {
