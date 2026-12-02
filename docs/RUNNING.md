@@ -187,7 +187,7 @@ node dist/cli.js tunnel --quick --port 8787 \
   --risk-accepted-by "short-lived-debug-user"
 ```
 
-Set `auth.mode` to `bearer` or `cloudflare-access` before starting. A bearer token client sends:
+Set `auth.mode` to `bearer`, `cloudflare-access`, or `oauth` before starting. A bearer token client sends:
 
 ```text
 Authorization: Bearer <token>

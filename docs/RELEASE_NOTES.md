@@ -15,6 +15,7 @@
 - OAuth Protected Resource Metadata 端点。
 - `docs/RUNNING.md` 新增 Gemini Cloud MCP 连接指南（中文、英文）。
 - 品牌资产与 README 门面：首屏介绍图、连接原理图、社交预览图（`docs/images/`）。
+- 发布与贡献流程更新：GitHub Release 说明改由 `docs/RELEASE_NOTES.md` 提供；本包保持 `private`，从源码安装，不经 npm 发布。
 
 ### 修复
 
@@ -134,6 +135,7 @@ The first stable release. Changes since 0.2.0:
 - OAuth Protected Resource Metadata endpoint.
 - Gemini Cloud MCP setup guide in `docs/RUNNING.md` (Chinese and English).
 - Brand assets and README facade: hero image, architecture diagram, and social preview (`docs/images/`).
+- Release and contribution process updates: GitHub Release notes now come from `docs/RELEASE_NOTES.md`; the package stays `private`, installs from source, and is not published to npm.
 
 ### Fixed
 

@@ -6,7 +6,7 @@
 
 ## 支持的版本
 
-当前 release candidate 和默认 `main` 分支受支持。报告回归前，请始终先更新到最新的 `main` 或 tagged release。
+1.0.0 和默认 `main` 分支受支持。报告回归前，请始终先更新到最新的 `main` 或 tagged release。
 
 ## 报告漏洞
 
@@ -27,7 +27,7 @@
 
 - 将允许的 roots 保持得尽可能窄，并优先使用 `mode: "ro"`。
 - 不需要远程 subject 时使用 stdio 或回环 HTTP。
-- 每个远程 HTTP/Tunnel 模式都要求 bearer 或 Cloudflare Access 身份认证。
+- 每个远程 HTTP/Tunnel 模式都要求 bearer、Cloudflare Access 或 OAuth 身份认证。
 - 只向每个 subject 授予必需的 scopes 和 configured roots。
 - 优先使用独立的最低权限 OS/service 账户；filesystem/search 工具和非沙箱 shell 以 server 的 OS 身份运行。
 - 保持 command policy 和 command approval 足够窄；`shell_write` 的 stdin 不会被 command policy 解析。
@@ -42,7 +42,7 @@
 
 ## Supported version
 
-The current release candidate and the default `main` branch are supported. Always update to the latest `main` or tagged release before reporting a regression.
+Version 1.0.0 and the default `main` branch are supported. Always update to the latest `main` or tagged release before reporting a regression.
 
 ## Reporting a vulnerability
 
@@ -63,7 +63,7 @@ Please allow time for review before public disclosure or expiration of any agree
 
 - Keep allowed roots as narrow as possible and prefer `mode: "ro"`.
 - Use stdio or loopback HTTP when a remote subject is unnecessary.
-- Require bearer or Cloudflare Access authentication for every remote HTTP/Tunnel mode.
+- Require bearer, Cloudflare Access, or OAuth authentication for every remote HTTP/Tunnel mode.
 - Grant each subject only required scopes and configured roots.
 - Prefer separate least-privilege OS/service accounts; the filesystem/search tools and non-sandbox shells run with the server OS identity.
 - Keep command policy and command approval narrow; `shell_write` stdin is not parsed by command policy.
