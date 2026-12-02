@@ -13,7 +13,7 @@
 - `oauth create-client` 命令生成本地持久化的 Client ID/Secret。
 - OAuth Protected Resource Metadata 端点。
 - Gemini Cloud MCP 连接指南（中文、英文）。
-- 品牌资产与 README 门面（`docs/images/`）。
+- 品牌资产与 README 首屏视觉（`docs/images/`）。
 
 ### 修复
 

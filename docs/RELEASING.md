@@ -18,9 +18,9 @@
 
 1. 确认 `main` 分支 CI 通过（Ubuntu/macOS/Windows × Node.js 22/24）。
 2. 更新 `package.json` 中的 `version` 字段。
-3. 更新 `CHANGELOG.md`：
-   - 在文件顶部新增版本条目：`## [<version>] - <日期>`，中文在前、英文在后，分类遵循 Keep a Changelog。
-   - 需要展开的版本再在 `docs/RELEASE_NOTES.md` 顶部补详细说明（`## <version> - <日期>`），并在 CHANGELOG 条目里互链。
+3. 更新 `CHANGELOG.md` 和 `CHANGELOG.en.md`：
+   - 中文条目写入 `CHANGELOG.md`，英文条目写入 `CHANGELOG.en.md`。两个文件都在顶部新增 `## [<version>] - <日期>`，分类遵循 Keep a Changelog。
+   - 需要展开的版本再在 `docs/RELEASE_NOTES.md` 和 `docs/RELEASE_NOTES.en.md` 顶部补详细说明（`## <version> - <日期>`），并在对应 CHANGELOG 条目里互链。
 4. 提交并推送：`git commit -m "chore: 发布 v<version>"`。
 5. 创建 tag 并推送：
    ```bash
@@ -34,7 +34,7 @@
 ### 发版检查清单
 
 - [ ] `package.json` 版本号已更新。
-- [ ] `CHANGELOG.md` 已包含新版本条目（中文 + 英文）；需要展开时同步 `docs/RELEASE_NOTES.md`。
+- [ ] `CHANGELOG.md` 已包含中文条目，`CHANGELOG.en.md` 已包含英文条目；需要展开时同步 `docs/RELEASE_NOTES.md` 和 `docs/RELEASE_NOTES.en.md`。
 - [ ] CI 已通过（三平台 × 双 Node 版本）。
 - [ ] tag 已推送到 GitHub。
 - [ ] GitHub Release 已创建。
@@ -77,9 +77,9 @@ The current version is tracked by the `version` field in `package.json`.
 
 1. Ensure CI passes on `main` (Ubuntu/macOS/Windows × Node.js 22/24).
 2. Update the `version` field in `package.json`.
-3. Update `CHANGELOG.md`:
-   - Add a new entry at the top of the file: `## [<version>] - <date>`, Chinese first, English second, following Keep a Changelog categories.
-   - For versions that need expanded notes, also add a detailed entry at the top of `docs/RELEASE_NOTES.md` (`## <version> - <date>`) and cross-link it from CHANGELOG.
+3. Update `CHANGELOG.md` and `CHANGELOG.en.md`:
+   - Write the Chinese entry in `CHANGELOG.md` and the English entry in `CHANGELOG.en.md`. Add `## [<version>] - <date>` at the top of both files, following Keep a Changelog categories.
+   - For versions that need expanded notes, also add detailed entries at the top of `docs/RELEASE_NOTES.md` and `docs/RELEASE_NOTES.en.md` (`## <version> - <date>`), and cross-link them from the corresponding CHANGELOG entry.
 4. Commit and push: `git commit -m "chore: 发布 v<version>"`.
 5. Create and push a tag:
    ```bash
@@ -93,7 +93,7 @@ The current version is tracked by the `version` field in `package.json`.
 ### Release checklist
 
 - [ ] `package.json` version updated.
-- [ ] `CHANGELOG.md` contains the new version entry (Chinese + English); sync `docs/RELEASE_NOTES.md` when expanded notes are needed.
+- [ ] `CHANGELOG.md` contains the Chinese entry, `CHANGELOG.en.md` contains the English entry; sync both `docs/RELEASE_NOTES.md` files when expanded notes are needed.
 - [ ] CI passed (3 platforms × 2 Node versions).
 - [ ] Tag pushed to GitHub.
 - [ ] GitHub Release created.

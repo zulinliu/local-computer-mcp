@@ -2,6 +2,8 @@
 
 [中文](#中文) | [English](#english)
 
+> 状态快照：本文件保留评审时点的设计记录。最新工具面、认证模式和发布状态以 README、CHANGELOG 与 `docs/CONFIG.md` 为准。后文的 M7/M8 状态是当时快照；OAuth 2.1 已在 1.0.0 实现并实测。
+
 ## 中文
 
 本文记录 `local-computer-mcp` 经过评审的设计基线。安全加固被有意安排到功能基线完成并通过测试之后，其中包含 Cloudflare Tunnel 远程调试。防止意外暴露的安全门控属于功能设计的一部分。
@@ -160,7 +162,7 @@ posix
 pwsh
 powershell
 cmd
-``+
+```
 `fish`、`nushell`、`csh` 和 `tcsh` 不是稳定的 MVP 接口。
 
 默认 Unix 选择：
@@ -281,7 +283,7 @@ Quick Tunnel risk mode 需要：
 
 `cloudflared` 不会被自动下载。server 或 tunnel 退出时，相关 child processes 会被清理。
 
-## 安全架构（M7 进行中）
+## 安全架构（M7 快照）
 
 安全现在有两个显式层：
 
@@ -298,7 +300,7 @@ Command policy 是在 shell/search session 启动时评估的应用层护栏。�
 
 可选 shell sandboxing 只让 `shell_start` 运行在 Docker/Podman 中。它把 subject 可见的 roots 挂载到 configured absolute paths，保留 root modes，固定 container working directory，默认使用非默认 network，应用 CPU/memory/PID limits，并在可用时使用 POSIX host uid/gid。Search 和 filesystem tools 继续在 server process 中执行；因此 sandboxing 缩小 shell 暴露面，但不会隔离所有工具。
 
-## Hardening roadmap
+## Hardening roadmap（M7 后规划快照）
 
 剩余加固工作包括：
 
@@ -307,7 +309,7 @@ Command policy 是在 shell/search session 启动时评估的应用层护栏。�
 - 对嵌入 command text 的任意凭证提供更强的 redaction。
 - 更丰富的远程专用 read-only 或 limited profiles。
 
-## OAuth 2.1 设计方案（M8 规划）
+## OAuth 2.1 设计方案（M8 规划快照）
 
 ### 背景
 
@@ -480,7 +482,7 @@ Bearer Token 和 OAuth 2.1 通过 Cloudflare Tunnel 发布远程时的隧道配�
 
 ### 版本定义
 
-本功能作为 **0.2.0** 发布。语义版本变更：`MINOR`（向后兼容的新功能——`auth.mode` 新增 `"oauth"`，`auth.oauth` 配置节是新增字段，现有配置文件无需修改即可继续工作）。
+本功能作为 **0.2.0** 发布。语义版本变更是 `MINOR`：`auth.mode` 新增 `"oauth"`，`auth.oauth` 配置节是新增字段，现有配置文件无需修改即可继续工作。
 
 ### 风险评估
 
@@ -492,6 +494,8 @@ Bearer Token 和 OAuth 2.1 通过 Cloudflare Tunnel 发布远程时的隧道配�
 | Gemini 未公开 OAuth 协议细节 | 元数据格式可能不匹配 | MCP 规范是标准；Gemini 声明支持 MCP OAuth |
 
 ## English
+
+> Status snapshot: this file preserves design decisions from their review points. The README, CHANGELOG, and `docs/CONFIG.md` describe the current tool surface, authentication modes, and release state. The later Chinese M8 plan was implemented and tested in 1.0.0; this English section does not include that later plan.
 
 This document records the reviewed design for `local-computer-mcp`. Security hardening is deliberately postponed until the functional baseline is complete and tested, including Cloudflare Tunnel remote debugging. Safety gates that prevent accidental exposure are part of the functional design.
 
@@ -771,7 +775,7 @@ The current gate is CLI-only. A config entry records diagnostics after acceptanc
 
 `cloudflared` is not downloaded automatically. When server or tunnel exits, associated child processes are cleaned up.
 
-## Security architecture (M7 in progress)
+## Security architecture (M7 snapshot)
 
 Security now has two explicit layers:
 
@@ -788,7 +792,7 @@ The command policy is an application-level guardrail evaluated when a shell/sear
 
 Optional shell sandboxing runs only `shell_start` inside Docker/Podman. It mounts subject-visible roots at their configured absolute paths while preserving root modes, pins the container working directory, defaults to a non-default network, applies CPU/memory/PID limits, and uses a POSIX host uid/gid where available. Search and filesystem tools continue to execute in the server process; sandboxing therefore narrows shell exposure but does not isolate every tool.
 
-## Hardening roadmap
+## Hardening roadmap (post-M7 planning snapshot)
 
 Remaining hardening work is:
 

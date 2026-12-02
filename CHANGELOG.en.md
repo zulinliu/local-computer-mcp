@@ -12,7 +12,7 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 - `oauth create-client` command that generates locally persisted Client ID/Secret pairs.
 - OAuth Protected Resource Metadata endpoint.
 - Gemini Cloud MCP setup guide (Chinese and English).
-- Brand assets and README facade (`docs/images/`).
+- Brand assets and README front-page visuals (`docs/images/`).
 
 ### Fixed
 

@@ -2,6 +2,8 @@
 
 [中文](#中文) | [English](#english)
 
+> 历史快照：本文件按里程碑推进时点记录状态。当前发布状态以 README 和 CHANGELOG 为准；M8 的 OAuth 2.1 授权已在 1.0.0 实现并测试。
+
 ## 中文
 
 ## Milestone M0 - 仓库与诊断
@@ -230,7 +232,7 @@ Runtime validation completed for Docker on an isolated Linux NAS with Docker Eng
 
 ## Milestone M8 - OAuth 2.1 authorization
 
-Status: design complete, implementation not started.
+Status: design complete in this snapshot. OAuth 2.1 authorization and client credentials were subsequently implemented and tested in 1.0.0.
 
 - add `"oauth"` to `auth.mode` enum with `auth.oauth` configuration section.
 - migrate HTTP server from raw `node:http` to SDK `createMcpExpressApp()`.
@@ -243,6 +245,6 @@ Status: design complete, implementation not started.
 - end-to-end test: DCR → authorize → token → MCP tool call.
 - update bilingual documentation and CHANGELOG.
 
-Target version: **0.2.0** (MINOR — backward-compatible new feature).
+Target version: 0.2.0. This is a MINOR release for a backward-compatible new feature.
 
 Detailed design: see `docs/DESIGN.md` → "OAuth 2.1 设计方案（M8 规划）".

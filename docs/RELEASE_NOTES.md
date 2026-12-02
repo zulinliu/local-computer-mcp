@@ -13,7 +13,7 @@
 - `oauth create-client` 命令生成本地持久化的 Client ID/Secret。
 - OAuth Protected Resource Metadata 端点。
 - `docs/RUNNING.md` 新增 Gemini Cloud MCP 连接指南（中文、英文）。
-- 品牌资产与 README 门面：首屏介绍图、连接原理图、社交预览图（`docs/images/`）。
+- 品牌资产与 README 首屏视觉：首屏介绍图、连接原理图、社交预览图（`docs/images/`）。
 - 发布与贡献流程更新：GitHub Release 说明取自 `CHANGELOG.md`，需要展开的版本再在 `docs/RELEASE_NOTES.md` 补充详细说明；本包保持 `private`，从源码安装，不经 npm 发布。
 
 ### 修复

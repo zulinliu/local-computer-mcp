@@ -385,7 +385,7 @@ Override with `--config <path>`.
 
 ## Authentication and subjects
 
-HTTP mode `none` is only for local loopback clients and gives the request the trusted local subject. Non-loopback binds and quick Tunnel mode require `auth.mode` to be `bearer` or `cloudflare-access`; stdio remains the trusted local-owner transport.
+HTTP mode `none` is only for local loopback clients and gives the request the trusted local subject. Non-loopback binds and quick Tunnel mode require `auth.mode` to be `bearer`, `cloudflare-access`, or `oauth`; stdio remains the trusted local-owner transport.
 
 Bearer subjects can be defined inline or loaded from a separate JSON token file:
 

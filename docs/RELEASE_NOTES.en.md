@@ -12,7 +12,7 @@ The first stable release. Changes since 0.2.0:
 - `oauth create-client` command that generates locally persisted Client ID/Secret pairs.
 - OAuth Protected Resource Metadata endpoint.
 - Gemini Cloud MCP setup guide in `docs/RUNNING.md` (Chinese and English).
-- Brand assets and README facade: hero image, architecture diagram, and social preview (`docs/images/`).
+- Brand assets and README front-page visuals: hero image, architecture diagram, and social preview (`docs/images/`).
 - Release and contribution process updates: GitHub Release notes come from `CHANGELOG.md`; versions that need expanded notes also get details in `docs/RELEASE_NOTES.md`. The package stays `private`, installs from source, and is not published to npm.
 
 ### Fixed

@@ -33,7 +33,7 @@ Endpoint 是 `http://127.0.0.1:8787/mcp`。回环 bind 不需要 risk gate。
 
 ## 远程调试
 
-请单独安装 `cloudflared`。server 绝不会下载它。Quick Tunnel 现在要求已认证的 auth mode（`bearer`、`cloudflare-access` 或 `oauth`），并会创建公开可达的 URL：
+请单独安装 `cloudflared`。server 绝不会下载它。Quick Tunnel 要求已认证的 auth mode（`bearer`、`cloudflare-access` 或 `oauth`），并会创建公开可达的 URL：
 
 ```bash
 node dist/cli.js tunnel --quick --port 8787 \
@@ -179,7 +179,7 @@ The endpoint is `http://127.0.0.1:8787/mcp`. Loopback binds do not require a ris
 
 ## Remote debugging
 
-Install `cloudflared` separately. The server never downloads it. Quick Tunnel now requires an authenticated auth mode (`bearer`, `cloudflare-access`, or `oauth`) and creates a publicly reachable URL:
+Install `cloudflared` separately. The server never downloads it. Quick Tunnel requires an authenticated auth mode (`bearer`, `cloudflare-access`, or `oauth`) and creates a publicly reachable URL:
 
 ```bash
 node dist/cli.js tunnel --quick --port 8787 \
@@ -338,7 +338,7 @@ node dist/cli.js oauth create-client --name "Gemini MCP"
 1. Gemini 使用 Client ID + Secret 向 `/token` 端点发送 `grant_type=client_credentials` 请求。
 2. Server 验证凭证（timing-safe 比较），签发短期 access_token（默认 1 小时）。
 3. Gemini 使用 `Authorization: Bearer <token>` 调用 `/mcp` 端点。
-4. Token 过期后 Gemini 自动重新获取。
+4. Access token 过期后，Gemini 用已保存的 Client ID 和 Secret 重新请求 `/token`；`client_credentials` 响应没有 refresh token。
 
 ### 常见问题
 
@@ -346,8 +346,8 @@ node dist/cli.js oauth create-client --name "Gemini MCP"
 |------|------|------|
 | "未能自动向此服务器注册" | 未填写 Client ID/Secret，或凭证已失效 | 使用 `oauth create-client` 生成新凭证 |
 | 连接超时 | `issuerUrl` 与实际访问域名不匹配 | 检查 `auth.oauth.issuerUrl` 是否为 tunnel 域名 |
-| MCP 工具调用 401 | access_token 过期 | 正常现象，Gemini 自动刷新 |
-| DCR 返回 500 | Cloudflare Tunnel 的 `X-Forwarded-For` 与 `trust proxy` 冲突 | 确保 server 代码设置了 `app.set("trust proxy", 1)` |
+| MCP 工具调用 401 | access_token 过期 | 正常现象；Gemini 重新请求 `/token`，再用新 token 调用 |
+| DCR 返回 500 | SDK rate limiter 看到代理转发的 `X-Forwarded-For`，但当前进程没有信任代理 | 使用本仓库当前代码；若自行修改 server，保留 `app.set("trust proxy", 1)` |
 
 ### 安全注意事项
 
@@ -387,7 +387,7 @@ Click **Next** to complete.
 1. Gemini sends `grant_type=client_credentials` with Client ID + Secret to `/token`.
 2. Server verifies credentials (timing-safe) and issues a short-lived access_token (default 1 hour).
 3. Gemini calls `/mcp` with `Authorization: Bearer <token>`.
-4. Token refreshes automatically on expiry.
+4. When an access token expires, Gemini requests `/token` again with the saved Client ID and Secret; the `client_credentials` response does not include a refresh token.
 
 ### Troubleshooting
 
@@ -395,8 +395,8 @@ Click **Next** to complete.
 |---------|-------|-----|
 | "Failed to auto-register" | Missing/invalid Client ID/Secret | Generate new with `oauth create-client` |
 | Connection timeout | `issuerUrl` doesn't match actual domain | Check `auth.oauth.issuerUrl` |
-| 401 on tool calls | access_token expired | Normal; Gemini auto-refreshes |
-| DCR returns 500 | Cloudflare Tunnel `X-Forwarded-For` conflicts with rate limiter | Ensure `app.set("trust proxy", 1)` in server code |
+| 401 on tool calls | access_token expired | Expected; Gemini requests `/token` again, then calls with the new token |
+| DCR returns 500 | The SDK rate limiter sees a proxied `X-Forwarded-For`, but the process does not trust the proxy | Use the current repository code; if you modify the server, keep `app.set("trust proxy", 1)` |
 
 ### Security notes
 
