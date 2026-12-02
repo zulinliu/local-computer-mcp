@@ -145,7 +145,10 @@ export async function runHttpServer(
     resourceServerUrl.pathname = "/mcp";
     const scopesSupported = oauth.defaultScopes ?? config.security.defaultScopes;
     app.use(mcpAuthMetadataRouter({
-      oauthMetadata: createOAuthMetadata({ provider, issuerUrl, scopesSupported }),
+      oauthMetadata: {
+        ...createOAuthMetadata({ provider, issuerUrl, scopesSupported }),
+        grant_types_supported: ["authorization_code", "refresh_token"]
+      },
       resourceServerUrl,
       scopesSupported,
       resourceName: config.server.name

@@ -25,6 +25,7 @@ import type { AppConfig } from "../config/loader.js";
 import type { Subject, ToolScope } from "../types.js";
 
 type RegisteredClient = OAuthClientInformationFull & {
+
   scopes?: string[];
   roots?: string[];
 };
@@ -104,6 +105,7 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
   readonly #file: string;
   readonly #allowedRedirectUris: string[];
   readonly #clients = new Map<string, RegisteredClient>();
+  readonly #secrets = new Map<string, string>();
 
   constructor(file: string, allowedRedirectUris: string[]) {
     this.#file = file;
@@ -138,6 +140,8 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     }
     const id = randomUUID();
     const issuedAt = Math.floor(Date.now() / 1000);
+    const clientSecret = randomBytes(32).toString("base64url");
+    this.#secrets.set(id, clientSecret);
     const registered: RegisteredClient = {
       ...client,
       client_id: id,
@@ -148,6 +152,14 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     this.#clients.set(id, registered);
     this.#save();
     return registered;
+  }
+
+  verifyClientSecret(clientIdValue: string, candidateSecret: string): boolean {
+    const stored = this.#secrets.get(clientIdValue);
+    if (!stored) return false;
+    const left = Buffer.from(candidateSecret, "utf8");
+    const right = Buffer.from(stored, "utf8");
+    return left.length === right.length && timingSafeEqual(left, right);
   }
 
   #save(): void {
@@ -399,6 +411,30 @@ export class LocalOAuthProvider implements OAuthServerProvider {
       expires_in: this.#oauth.accessTokenTtlSeconds,
       scope: scopes.join(" "),
       refresh_token: refreshToken
+    };
+  }
+
+  issueClientCredentialsTokens(clientIdValue: string, client: Record<string, unknown>): OAuthTokens {
+    const scopes = client.scopes as ToolScope[] | undefined
+      ?? this.#oauth.defaultScopes as ToolScope[]
+      ?? this.#config.security.defaultScopes as ToolScope[];
+    const roots = this.#oauth.defaultRoots ?? this.#config.roots.map((root) => root.name);
+    const nowSeconds = Math.floor(this.#now() / 1000);
+    const accessToken = randomBytes(32).toString("base64url");
+    const stored: StoredToken = {
+      accessToken,
+      clientId: clientIdValue,
+      scopes,
+      roots,
+      expiresAt: nowSeconds + this.#oauth.accessTokenTtlSeconds
+    };
+    this.#tokens.set(accessToken, stored);
+    this.#saveTokens();
+    return {
+      access_token: accessToken,
+      token_type: "Bearer",
+      expires_in: this.#oauth.accessTokenTtlSeconds,
+      scope: scopes.join(" ")
     };
   }
 
