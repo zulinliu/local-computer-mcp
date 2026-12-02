@@ -300,6 +300,19 @@ describe("OAuth HTTP flow", () => {
       expect(result.result.structuredContent.ok).toBe(true);
       expect(result.result.structuredContent.data[0]).toMatchObject({ name: "hello.txt" });
 
+      const revoke = await request(`${baseUrl}/revoke`, "POST", {
+        "content-type": "application/x-www-form-urlencoded"
+      }, new URLSearchParams({
+        client_id: client.client_id,
+        token: tokens.refresh_token!
+      }));
+      expect([200, 204]).toContain(revoke.status);
+
+      const afterRevoke = await request(`${baseUrl}/mcp`, "POST", {
+        authorization: `Bearer ${tokens.access_token}`
+      }, initializeMessage(4));
+      expect(afterRevoke.status).toBe(401);
+
       const preflight = await request(`${baseUrl}/mcp`, "OPTIONS");
       expect(preflight.status).toBe(204);
     } finally {
