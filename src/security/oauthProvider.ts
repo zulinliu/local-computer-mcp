@@ -129,6 +129,24 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     return this.#clients.get(clientIdValue);
   }
 
+  createClient(clientName: string, redirectUris: string[]): { client_id: string; client_secret: string } {
+    const id = randomUUID();
+    const secret = randomBytes(32).toString("base64url");
+    this.#secrets.set(id, secret);
+    const registered: RegisteredClient = {
+      redirect_uris: redirectUris,
+      token_endpoint_auth_method: "client_secret_post",
+      grant_types: ["client_credentials"],
+      response_types: [],
+      client_name: clientName,
+      client_id: id,
+      client_id_issued_at: Math.floor(Date.now() / 1000)
+    };
+    this.#clients.set(id, registered);
+    this.#save();
+    return { client_id: id, client_secret: secret };
+  }
+
   async registerClient(
     client: Omit<OAuthClientInformationFull, "client_id" | "client_id_issued_at">
   ): Promise<OAuthClientInformationFull> {

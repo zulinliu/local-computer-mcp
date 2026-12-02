@@ -6,6 +6,7 @@ import { readRawConfig } from "./config/loader.js";
 import { runDoctor } from "./diagnostics/doctor.js";
 import { createManagers, runHttpServer, runStdioServer } from "./server.js";
 import { requireCloudflared, startQuickTunnel } from "./transport/tunnel.js";
+import { LocalClientsStore } from "./security/oauthProvider.js";
 
 interface CliOptions {
   config?: string;
@@ -14,6 +15,7 @@ interface CliOptions {
   allowPublicInsecureTunnel?: boolean;
   riskAcceptedBy?: string;
   quick?: boolean;
+  oauthName?: string;
 }
 
 function usage(): string {
@@ -22,6 +24,7 @@ function usage(): string {
   local-computer-mcp doctor [--config <path>]
   local-computer-mcp stdio [--config <path>]
   local-computer-mcp serve [--host 127.0.0.1] [--port 8787] [--config <path>]
+  local-computer-mcp oauth create-client --name <name> [--redirect <uri>] [--config <path>]
   local-computer-mcp tunnel --quick [--host 127.0.0.1] [--port 8787] \\
       --allow-public-insecure-tunnel --risk-accepted-by <name> [--config <path>]
 `;
@@ -55,6 +58,9 @@ function parseArgs(argv: string[]): { command: string | null; options: CliOption
         break;
       case "--quick":
         options.quick = true;
+        break;
+      case "--name":
+        options.oauthName = requireValue(argv, ++index, value);
         break;
       case "--help":
       case "-h":
@@ -138,6 +144,27 @@ async function main(): Promise<void> {
     const report = await runDoctor(config);
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     if (!report.ok) process.exitCode = 1;
+    return;
+  }
+
+  if (command === "oauth") {
+    const subcommand = process.argv[process.argv.indexOf("oauth") + 1];
+    if (subcommand !== "create-client") throw new AppError("CONFIG_INVALID", "oauth supports only create-client");
+    const clientName = options.oauthName ?? "gemini";
+    const redirectIndex = process.argv.indexOf("--redirect");
+    const redirectUri = redirectIndex >= 0 ? process.argv[redirectIndex + 1] : "";
+    const oauth = config.auth.oauth;
+    if (!oauth) throw new AppError("CONFIG_INVALID", "auth.oauth is required; set auth.mode to oauth first");
+    const uris = redirectUri ? [redirectUri, ...oauth.allowedRedirectUris] : oauth.allowedRedirectUris;
+    const store = new LocalClientsStore(oauth.clientStoreFile, uris);
+    const credentials = store.createClient(clientName, oauth.allowedRedirectUris);
+    process.stdout.write(JSON.stringify({
+      instructions: "Add these credentials in Gemini Cloud MCP settings",
+      client_id: credentials.client_id,
+      client_secret: credentials.client_secret,
+      token_endpoint: `${oauth.issuerUrl}/token`,
+      grant_type: "client_credentials"
+    }, null, 2));
     return;
   }
 
