@@ -193,6 +193,43 @@ Bearer subjects 可以内联定义，也可以从单独的 JSON token 文件加�
 
 Token files 和 subject configuration 只在启动时加载一次。轮换 token 需要重启。
 
+### OAuth 2.1 授权
+
+`auth.mode: "oauth"` 启用 OAuth 2.1 授权码 + PKCE 流程，适用于 Gemini web、Cursor 等要求 OAuth 的 MCP 客户端。Bearer 静态 token 在 OAuth 模式下仍然生效（`tokenFile` 中的 token 与 OAuth 签发的 token 通过同一入口验证）：
+
+```jsonc
+{
+  "auth": {
+    "mode": "oauth",
+    "tokenFile": "/absolute/path/to/tokens.json",
+    "subjects": [{ "id": "cli", "token": "long-static-token-here", "roots": ["work"] }],
+    "oauth": {
+      "issuerUrl": "https://mcp.example.com",
+      "accessTokenTtlSeconds": 3600,
+      "refreshTokenTtlSeconds": 604800,
+      "allowedRedirectUris": ["https://gemini.google.com/callback"],
+      "defaultScopes": ["fs:read", "fs:write", "search:run", "shell:run"],
+      "defaultRoots": ["work"],
+      "clientStoreFile": "/absolute/path/to/oauth-clients.json",
+      "tokenStoreFile": "/absolute/path/to/oauth-tokens.json"
+    }
+  }
+}
+```
+
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `issuerUrl` | 是 | 公网 HTTPS URL（通过 Cloudflare Tunnel 发布时设为 tunnel 域名）。SDK 强制校验 HTTPS |
+| `accessTokenTtlSeconds` | 否 | access_token 有效期，默认 3600 秒 |
+| `refreshTokenTtlSeconds` | 否 | refresh_token 有效期，默认 604800 秒 |
+| `allowedRedirectUris` | 是 | OAuth 客户端回调地址白名单，DCR 注册时校验 |
+| `defaultScopes` | 否 | OAuth 客户端默认授予的 ToolScope 列表 |
+| `defaultRoots` | 否 | OAuth 客户端默认可访问的 root names |
+| `clientStoreFile` | 否 | DCR 注册客户端持久化文件路径，默认 `./oauth-clients.json` |
+| `tokenStoreFile` | 否 | OAuth token 持久化文件路径，默认 `./oauth-tokens.json` |
+
+`clientStoreFile` 和 `tokenStoreFile` 的父目录必须存在。文件以 JSON 格式存储（权限 0600），支持原子写入。
+
 ## 安全策略
 
 - 每个工具对应一个 scope：`fs:read`、`fs:write`、`search:run`、`shell:run`、`process:list`、`process:kill` 或 `diagnostics:read`。
@@ -394,6 +431,43 @@ For Cloudflare Access, verify the team domain or explicit issuer, the Access app
 ```
 
 Token files and subject configuration are loaded once at startup. Rotating a token requires restart.
+
+### OAuth 2.1 authorization
+
+`auth.mode: "oauth"` enables the OAuth 2.1 authorization-code + PKCE flow for MCP clients that require OAuth, such as Gemini web and Cursor. Static Bearer tokens remain active in OAuth mode (tokens from `tokenFile` and OAuth-issued tokens are verified through the same entry point):
+
+```jsonc
+{
+  "auth": {
+    "mode": "oauth",
+    "tokenFile": "/absolute/path/to/tokens.json",
+    "subjects": [{ "id": "cli", "token": "long-static-token-here", "roots": ["work"] }],
+    "oauth": {
+      "issuerUrl": "https://mcp.example.com",
+      "accessTokenTtlSeconds": 3600,
+      "refreshTokenTtlSeconds": 604800,
+      "allowedRedirectUris": ["https://gemini.google.com/callback"],
+      "defaultScopes": ["fs:read", "fs:write", "search:run", "shell:run"],
+      "defaultRoots": ["work"],
+      "clientStoreFile": "/absolute/path/to/oauth-clients.json",
+      "tokenStoreFile": "/absolute/path/to/oauth-tokens.json"
+    }
+  }
+}
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `issuerUrl` | Yes | Public HTTPS URL (set to the tunnel domain when publishing through Cloudflare Tunnel). The SDK enforces HTTPS |
+| `accessTokenTtlSeconds` | No | access_token lifetime, default 3600 seconds |
+| `refreshTokenTtlSeconds` | No | refresh_token lifetime, default 604800 seconds |
+| `allowedRedirectUris` | Yes | OAuth client callback URI whitelist, validated during DCR registration |
+| `defaultScopes` | No | Default ToolScope list granted to OAuth clients |
+| `defaultRoots` | No | Default accessible root names for OAuth clients |
+| `clientStoreFile` | No | DCR client persistence file path, default `./oauth-clients.json` |
+| `tokenStoreFile` | No | OAuth token persistence file path, default `./oauth-tokens.json` |
+
+The parent directory of `clientStoreFile` and `tokenStoreFile` must exist. Files are stored as JSON (0600 permission) with atomic write support.
 
 ## Security policy
 

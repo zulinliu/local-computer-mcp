@@ -6,11 +6,17 @@
 
 所有重要变更都记录在这里。格式遵循 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循 [Semantic Versioning](https://semver.org/)。
 
-## [Unreleased]
+## [0.2.0] - 2026-12-02
 
 ### 新增
 
-- OAuth 2.1 授权码 + PKCE 流程设计方案（目标版本 0.2.0），支持 Gemini web 等需要 OAuth 的 MCP 客户端。
+- OAuth 2.1 授权码 + PKCE 认证模式（`auth.mode: "oauth"`），支持 Gemini web、Cursor 等需要 OAuth 的 MCP 客户端。
+- Dynamic Client Registration、授权服务器元数据发现、token 刷新和撤销。
+- 服务端授权确认页面（consent ID 安全流程，防止参数注入绕过）。
+- OAuth token 文件持久化存储（0600 权限，原子写入，支持重启恢复）。
+- HTTP server 从 raw `node:http` 迁移到 Express（MCP SDK `createMcpExpressApp`），body limit 恢复 10 MiB。
+- Bearer Token 在 OAuth 模式下共存：静态 token 和 OAuth 签发 token 通过同一入口验证。
+- `doctor` 增加 OAuth 元数据端点可达性检查。
 
 - Apache-2.0 开源治理、贡献、支持、安全策略、行为准则以及 issue/PR templates。
 - 针对 npm dependencies 和 GitHub Actions 的 Dependabot updates。
@@ -32,16 +38,24 @@
 - Bearer 和 Cloudflare Access 身份认证、subject scopes/root 子集、HTTP session pinning、按 subject 配额、速率限制、command policy、本地 command approval，以及可选 Docker/Podman shell sandboxing。
 - Doctor diagnostics 和带有凭证 redaction 的 audit logging。
 
-[Unreleased]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...HEAD
+[0.2.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.1.0
 
 ## English
 
 All notable changes are documented here. Formats follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-02
 
 ### Added
+
+- OAuth 2.1 authorization-code + PKCE authentication mode (`auth.mode: "oauth"`) for MCP clients that require OAuth, such as Gemini web and Cursor.
+- Dynamic Client Registration, authorization server metadata discovery, token refresh, and revocation.
+- Server-side authorization consent page (consent ID secure flow, prevents parameter injection bypass).
+- OAuth token file persistence (0600 permission, atomic write, restart recovery).
+- HTTP server migrated from raw `node:http` to Express (MCP SDK `createMcpExpressApp`), body limit restored to 10 MiB.
+- Bearer Token coexistence in OAuth mode: static tokens and OAuth-issued tokens verified through the same entry point.
+- `doctor` adds OAuth metadata endpoint reachability check.
 
 - Apache-2.0 open-source governance, contribution, support, security policy, conduct, and issue/PR templates.
 - Dependabot updates for npm dependencies and GitHub Actions.
@@ -63,5 +77,5 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 - Bearer and Cloudflare Access authentication, subject scopes/root subsets, HTTP session pinning, per-subject quotas, rate limits, command policy, local command approval, and optional Docker/Podman shell sandboxing.
 - Doctor diagnostics and audit logging with credential redaction.
 
-[Unreleased]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...HEAD
+[0.2.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.1.0
