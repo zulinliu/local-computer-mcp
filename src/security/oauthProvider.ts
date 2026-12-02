@@ -151,7 +151,7 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     };
     this.#clients.set(id, registered);
     this.#save();
-    return registered;
+    return { ...registered, client_secret: clientSecret };
   }
 
   verifyClientSecret(clientIdValue: string, candidateSecret: string): boolean {
