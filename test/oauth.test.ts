@@ -142,7 +142,9 @@ describe("Local OAuth provider", () => {
       token_endpoint_auth_method: "none"
     } as any);
     expect(await store.getClient(client.client_id)).toMatchObject({ client_name: "Vitest" });
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") {
+      expect((await stat(file)).mode & 0o777).toBe(0o600);
+    }
     await expect(new LocalClientsStore(file, ["https://client.example.test/callback"]).getClient(client.client_id)).resolves.toBeDefined();
   });
 

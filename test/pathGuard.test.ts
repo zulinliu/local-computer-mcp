@@ -15,8 +15,9 @@ describe("path guard", () => {
     }));
     const config = await loadConfig(path.join(directory, "config.jsonc"));
     const resolved = await resolveAccessPath(config, path.join(workspace, "a", "b", "c", "file.txt"));
+    const resolvedWorkspace = await realpath(workspace);
     expect(resolved.exists).toBe(false);
-    expect(resolved.realPath).toBe(path.join(workspace, "a", "b", "c", "file.txt"));
+    expect(resolved.realPath).toBe(path.join(resolvedWorkspace, "a", "b", "c", "file.txt"));
   });
 
   it("supports Unicode and spaces", async () => {

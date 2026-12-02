@@ -293,3 +293,113 @@ Terminate:
 ```
 
 POSIX termination sends `SIGTERM` to the detached process group, waits `shell.killGraceMs`, and then sends `SIGKILL`. Windows terminates the tree with `taskkill /PID <pid> /T /F`.
+
+## Gemini Cloud MCP 连接指南
+
+Gemini web 客户端的 "Cloud MCP" 功能要求 OAuth 2.1 客户端凭证（Client ID + Client Secret）。以下是已验证可用的完整配置流程。
+
+### 前提条件
+
+1. `auth.mode` 设为 `"oauth"` 且 `auth.oauth.issuerUrl` 指向公网 HTTPS URL（Cloudflare Tunnel 域名）。
+2. Server 通过 Cloudflare Tunnel 发布到该域名。
+3. Express 设置 `trust proxy`（代码中已处理）。
+4. OAuth 元数据、DCR、token 端点全部通过 tunnel 可达。
+
+### 步骤 1：生成 OAuth 客户端凭证
+
+```bash
+node dist/cli.js oauth create-client --name "Gemini MCP"
+```
+
+输出：
+```json
+{
+  "client_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "client_secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "token_endpoint": "https://your-domain.com/token",
+  "grant_type": "client_credentials"
+}
+```
+
+### 步骤 2：在 Gemini 中配置
+
+打开 Gemini → 设置 → 关联应用 → 自定义关联应用 → **Cloud MCP** 标签：
+
+| 字段 | 填写内容 |
+|------|----------|
+| Server URL | `https://your-domain.com/mcp` |
+| OAuth 客户端 ID | 步骤 1 输出的 `client_id` |
+| OAuth 客户端密钥 | 步骤 1 输出的 `client_secret` |
+
+点击 **Next** 完成连接。
+
+### 连接流程说明
+
+1. Gemini 使用 Client ID + Secret 向 `/token` 端点发送 `grant_type=client_credentials` 请求。
+2. Server 验证凭证（timing-safe 比较），签发短期 access_token（默认 1 小时）。
+3. Gemini 使用 `Authorization: Bearer <token>` 调用 `/mcp` 端点。
+4. Token 过期后 Gemini 自动重新获取。
+
+### 常见问题
+
+| 症状 | 原因 | 解决 |
+|------|------|------|
+| "未能自动向此服务器注册" | 未填写 Client ID/Secret，或凭证已失效 | 使用 `oauth create-client` 生成新凭证 |
+| 连接超时 | `issuerUrl` 与实际访问域名不匹配 | 检查 `auth.oauth.issuerUrl` 是否为 tunnel 域名 |
+| MCP 工具调用 401 | access_token 过期 | 正常现象，Gemini 自动刷新 |
+| DCR 返回 500 | Cloudflare Tunnel 的 `X-Forwarded-For` 与 `trust proxy` 冲突 | 确保 server 代码设置了 `app.set("trust proxy", 1)` |
+
+### 安全注意事项
+
+- `client_secret` 是长期有效的凭证，请妥善保管，不要提交到版本控制。
+- 如需撤销凭证，删除 `oauth-clients.json` 中对应的条目并重启 server。
+- `client_credentials` 授予的 token 具有 `auth.oauth.defaultScopes` 和 `defaultRoots` 定义的权限范围。
+
+## Gemini Cloud MCP setup guide
+
+The Gemini web client's "Cloud MCP" feature requires OAuth 2.1 client credentials (Client ID + Client Secret). Below is the verified end-to-end setup.
+
+### Prerequisites
+
+1. `auth.mode` set to `"oauth"` with `auth.oauth.issuerUrl` pointing to a public HTTPS URL (Cloudflare Tunnel domain).
+2. Server published through Cloudflare Tunnel to that domain.
+3. Express `trust proxy` set (already handled in code).
+4. OAuth metadata, DCR, and token endpoints all reachable through the tunnel.
+
+### Step 1: Generate OAuth client credentials
+
+```bash
+node dist/cli.js oauth create-client --name "Gemini MCP"
+```
+
+### Step 2: Configure in Gemini
+
+| Field | Value |
+|-------|-------|
+| Server URL | `https://your-domain.com/mcp` |
+| OAuth Client ID | `client_id` from Step 1 |
+| OAuth Client Secret | `client_secret` from Step 1 |
+
+Click **Next** to complete.
+
+### Connection flow
+
+1. Gemini sends `grant_type=client_credentials` with Client ID + Secret to `/token`.
+2. Server verifies credentials (timing-safe) and issues a short-lived access_token (default 1 hour).
+3. Gemini calls `/mcp` with `Authorization: Bearer <token>`.
+4. Token refreshes automatically on expiry.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| "Failed to auto-register" | Missing/invalid Client ID/Secret | Generate new with `oauth create-client` |
+| Connection timeout | `issuerUrl` doesn't match actual domain | Check `auth.oauth.issuerUrl` |
+| 401 on tool calls | access_token expired | Normal; Gemini auto-refreshes |
+| DCR returns 500 | Cloudflare Tunnel `X-Forwarded-For` conflicts with rate limiter | Ensure `app.set("trust proxy", 1)` in server code |
+
+### Security notes
+
+- `client_secret` is a long-lived credential; do not commit to version control.
+- To revoke, remove the entry from `oauth-clients.json` and restart.
+- `client_credentials` tokens are scoped by `auth.oauth.defaultScopes` and `defaultRoots`.
