@@ -37,7 +37,7 @@ body {
   position: absolute; left: 48px; top: 40px; width: 632px; height: 24px;
   line-height: 24px; font-size: 16px; color: var(--grey);
 }
-.panel-head .count { position: absolute; right: 0; top: 0; }
+.panel-head .count { position: absolute; right: 64px; top: 0; }
 
 /* 显示屏 */
 .display {
@@ -57,16 +57,16 @@ body {
 }
 .row:last-child::after { display: none; }
 .c-name { position: absolute; left: 0; top: 0; }
-.c-st { position: absolute; right: 264px; top: 0; text-align: right; color: var(--blue); }
+.c-st { position: absolute; right: 280px; top: 0; text-align: right; color: var(--blue); }
 .c-val { position: absolute; right: 0; top: 0; text-align: right; }
 .row .c-name { color: var(--grey); }
 .row .c-st, .row .c-val { font-size: 20px; }
 .row .c-val { color: var(--white); }
 
-/* 控制区：四个平键 */
-.keys { position: absolute; left: 48px; top: 544px; display: flex; gap: 16px; }
+/* 控制区：五个平键，键宽 120 间隙 8，整行 632 与显示屏同宽 */
+.keys { position: absolute; left: 48px; top: 544px; display: flex; gap: 8px; }
 .key {
-  width: 120px; height: 48px; box-sizing: border-box; padding: 0 12px;
+  width: 120px; height: 48px; box-sizing: border-box; padding: 0 16px;
   border: 1px solid var(--edge); border-radius: 4px;
   display: flex; align-items: center; justify-content: space-between;
 }
@@ -78,11 +78,11 @@ body {
 
 /* 电源指示灯 */
 .lamp {
-  position: absolute; left: 608px; top: 520px; width: 72px; height: 72px;
+  position: absolute; left: 632px; top: 28px; width: 48px; height: 48px;
   border-radius: 8px; background: var(--cyan);
   display: flex; align-items: center; justify-content: center;
 }
-.lamp img { display: block; width: 60px; height: 60px; margin-left: -3px; }
+.lamp img { display: block; width: 40px; height: 40px; margin-left: -2px; }
 
 /* 右侧文字栏 */
 .side { position: absolute; left: 776px; top: 40px; width: 456px; }
@@ -121,6 +121,7 @@ h1 {
       <div class="key"><span class="k">search</span><span class="n">3</span></div>
       <div class="key"><span class="k">shell</span><span class="n">5</span></div>
       <div class="key"><span class="k">process</span><span class="n">2</span></div>
+      <div class="key"><span class="k">system</span><span class="n">1</span></div>
     </div>
     <div class="lamp"><img src="__img:brand/mascot-512.png__" alt=""></div>
   </section>
