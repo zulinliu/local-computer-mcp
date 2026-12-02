@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "description": "MCP server that gives the Gemini web app local file, search, shell, and process access",
+  "author": {
+    "name": "zulinliu",
+    "email": "20635344+zulinliu@users.noreply.github.com",
+    "url": "https://github.com/zulinliu"
+  },
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -32,6 +37,7 @@
     "start": "npm run build && node dist/cli.js stdio",
     "test": "vitest run",
     "release:check": "node scripts/release-check.mjs",
+    "check:author": "node scripts/check-author.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

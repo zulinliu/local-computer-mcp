@@ -5,6 +5,17 @@
 
 所有重要变更都记录在这里。格式遵循 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循 [Semantic Versioning](https://semver.org/)。
 
+## [Unreleased]
+
+### 新增
+
+- `AUTHORS.md` 和 `AUTHORS.en.md` 声明 zulinliu 是唯一作者和维护者。
+- `check:author` 在发布检查和 CI 中强制校验 Git 作者、committer、tagger、package author 和共享作者署名。
+
+### 变更
+
+- 关闭 Dependabot；依赖更新由 zulinliu 手工验证、修改并提交。
+
 ## [1.0.0] - 2026-12-02
 
 ### 新增

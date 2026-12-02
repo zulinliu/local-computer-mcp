@@ -34,6 +34,7 @@
 ### 发版检查清单
 
 - [ ] `package.json` 版本号已更新。
+- [ ] `npm run check:author` 通过；Git 作者、committer、tagger 只能是 zulinliu。
 - [ ] `CHANGELOG.md` 已包含中文条目，`CHANGELOG.en.md` 已包含英文条目；需要展开时同步 `docs/RELEASE_NOTES.md` 和 `docs/RELEASE_NOTES.en.md`。
 - [ ] CI 已通过（三平台 × 双 Node 版本）。
 - [ ] tag 已推送到 GitHub。
@@ -93,6 +94,7 @@ The current version is tracked by the `version` field in `package.json`.
 ### Release checklist
 
 - [ ] `package.json` version updated.
+- [ ] `npm run check:author` passes; the Git author, committer, and tagger can only be zulinliu.
 - [ ] `CHANGELOG.md` contains the Chinese entry, `CHANGELOG.en.md` contains the English entry; sync both `docs/RELEASE_NOTES.md` files when expanded notes are needed.
 - [ ] CI passed (3 platforms × 2 Node versions).
 - [ ] Tag pushed to GitHub.

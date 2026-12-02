@@ -37,6 +37,8 @@ CI runs on Ubuntu, macOS, and Windows with Node.js 22 and 24. A change should no
 
 ## Commit and pull request expectations
 
+- The Git author, committer, and tagger must be [zulinliu](AUTHORS.en.md). External contributions are not preserved as Git authors; accepted changes are recommitted by zulinliu with attribution documented when appropriate.
+- Dependabot is disabled. Dependency updates are manually validated, changed, and committed by zulinliu.
 - Keep commits and pull requests focused; prefer imperative commit subjects such as `fix: reject...`.
 - Include tests for behavior changes and reproduce defects before fixing them.
 - Update `README.md`, `docs/`, `CHANGELOG.md`, and schema-related documentation together when user-facing behavior changes.

@@ -38,6 +38,8 @@ CI 在 Ubuntu、macOS 和 Windows 上使用 Node.js 22 和 24 运行。除非某
 
 ## Commit 与 pull request 期望
 
+- Git 作者、committer 和 tagger 只能是 [zulinliu](AUTHORS.md)。外部贡献不会被保留为 Git author；被接受的修改会由 zulinliu 重新提交，并在必要时说明来源。
+- 仓库不启用 Dependabot。依赖更新由 zulinliu 手工验证、修改并提交。
 - 保持 commits 和 pull requests 聚焦；commit 标题优先使用祈使语气，例如 `fix: reject...`。
 - 行为变更应包含测试，并在修复前先复现缺陷。
 - 当用户可见行为变化时，同步更新 `README.md`、`docs/`、`CHANGELOG.md` 和 schema 相关文档。

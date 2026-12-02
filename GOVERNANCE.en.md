@@ -16,6 +16,8 @@ Contributors submit issues, documentation, tests, or patches. Accepted contribut
 
 Maintainers triage issues, review pull requests, decide compatibility and security tradeoffs, prepare releases, and enforce the Code of Conduct. The initial maintainer is [@zulinliu](https://github.com/zulinliu).
 
+zulinliu is also the sole author. Git authors, committers, taggers, and shared-author attributions must follow [AUTHORS.en.md](AUTHORS.en.md); `check:author` enforces this constraint.
+
 ## Decision making
 
 Normal changes are accepted after review by a maintainer, passing CI, and sufficient documentation and tests. Bug fixes and documentation improvements usually use patch releases; additive behavior uses minor releases; breaking tool-schema, result, configuration, or security behavior changes require an appropriate major or explicitly documented minor release with migration guidance.
