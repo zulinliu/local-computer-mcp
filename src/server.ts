@@ -7,7 +7,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
-import { mcpAuthRouter } from "@modelcontextprotocol/sdk/server/auth/router.js";
+import {
+  createOAuthMetadata,
+  getOAuthProtectedResourceMetadataUrl,
+  mcpAuthMetadataRouter,
+  mcpAuthRouter
+} from "@modelcontextprotocol/sdk/server/auth/router.js";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import { AuditLogger } from "./audit/auditLogger.js";
 import { registerFilesystemTools, type ServerContext } from "./fs/fsTools.js";
@@ -135,9 +140,20 @@ export async function runHttpServer(
       }
     });
     const issuerUrl = new URL(oauth.issuerUrl);
+    const resourceServerUrl = new URL(oauth.issuerUrl);
+    resourceServerUrl.pathname = "/mcp";
     const scopesSupported = oauth.defaultScopes ?? config.security.defaultScopes;
+    app.use(mcpAuthMetadataRouter({
+      oauthMetadata: createOAuthMetadata({ provider, issuerUrl, scopesSupported }),
+      resourceServerUrl,
+      scopesSupported,
+      resourceName: config.server.name
+    }));
     app.use(mcpAuthRouter({ provider, issuerUrl, scopesSupported }));
-    app.use(requireBearerAuth({ verifier: new OAuthCompositeVerifier(config, provider) }));
+    app.use(requireBearerAuth({
+      verifier: new OAuthCompositeVerifier(config, provider),
+      resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resourceServerUrl)
+    }));
   } else {
     app.use(async (request: Request, response: Response, next: NextFunction): Promise<void> => {
       try {
