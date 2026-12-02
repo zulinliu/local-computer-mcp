@@ -94,6 +94,34 @@ export async function runDoctor(config: AppConfig): Promise<DoctorReport> {
     error: authError
   });
 
+  if (config.auth.mode === "oauth" && config.auth.oauth) {
+    try {
+      const issuer = new URL(config.auth.oauth.issuerUrl);
+      const metadataUrl = new URL("/.well-known/oauth-authorization-server", issuer);
+      const response = await fetch(metadataUrl, { signal: AbortSignal.timeout(5000) });
+      const metadata = response.ok ? await response.json() as Record<string, unknown> : null;
+      const valid = Boolean(
+        metadata &&
+        typeof metadata.authorization_endpoint === "string" &&
+        typeof metadata.token_endpoint === "string" &&
+        typeof metadata.registration_endpoint === "string"
+      );
+      checks.push({
+        name: "oauth",
+        ok: response.ok && valid,
+        value: { metadataUrl, status: response.status },
+        error: response.ok && !valid ? "OAuth metadata is missing required endpoints" : undefined
+      });
+    } catch (error) {
+      checks.push({
+        name: "oauth",
+        ok: false,
+        value: config.auth.oauth.issuerUrl,
+        error: errorMessage(error)
+      });
+    }
+  }
+
   const storage = await spoolAndAuditStatus(config);
   checks.push({ name: "storage", ok: storage.ok, value: storage });
 

@@ -43,6 +43,7 @@ export async function loadConfig(configPathInput?: string): Promise<AppConfig> {
   const raw = readRawConfig(configPath);
   const fileConfig = configSchema.parse(raw);
   const configDir = path.dirname(configPath);
+  const oauthConfig = resolveOAuthConfig(fileConfig, configDir);
   if (fileConfig.auth.tokenFile && fileConfig.auth.mode === "none") {
     throw new AppError("CONFIG_INVALID", "auth.tokenFile cannot be used with auth.mode none");
   }
@@ -86,14 +87,67 @@ export async function loadConfig(configPathInput?: string): Promise<AppConfig> {
       mode: root.mode
     });
   }
+  if (oauthConfig) {
+    const configuredRootNames = new Set(fileConfig.roots.map((root) => root.name));
+    const missingRoots = (oauthConfig.defaultRoots ?? []).filter((name) => !configuredRootNames.has(name));
+    if (missingRoots.length > 0) {
+      throw new AppError("CONFIG_INVALID", `auth.oauth.defaultRoots contains unknown roots: ${missingRoots.join(", ")}`);
+    }
+  }
 
   return {
     ...fileConfigWithTokens,
+    auth: {
+      ...fileConfigWithTokens.auth,
+      oauth: oauthConfig
+    },
     configPath,
     configDir,
     stateDir,
     logDir,
     roots
+  };
+}
+
+function resolveOAuthConfig(config: FileConfig, configDir: string): FileConfig["auth"]["oauth"] {
+  const oauth = config.auth.oauth;
+  if (!oauth) {
+    if (config.auth.mode === "oauth") {
+      throw new AppError("CONFIG_INVALID", "auth.oauth is required when auth.mode is oauth");
+    }
+    return undefined;
+  }
+  if (!oauth.issuerUrl.startsWith("https://")) {
+    throw new AppError("CONFIG_INVALID", "auth.oauth.issuerUrl must use https://");
+  }
+  try {
+    const issuer = new URL(oauth.issuerUrl);
+    if (issuer.username || issuer.password || issuer.search || issuer.hash) {
+      throw new Error("issuer URL cannot contain credentials, query, or fragment");
+    }
+  } catch (error) {
+    throw new AppError("CONFIG_INVALID", "auth.oauth.issuerUrl is not a valid issuer URL", error);
+  }
+  for (const [fieldName, storeFile] of [
+    ["clientStoreFile", oauth.clientStoreFile],
+    ["tokenStoreFile", oauth.tokenStoreFile]
+  ] as const) {
+    const resolvedFile = path.isAbsolute(storeFile)
+      ? path.resolve(storeFile)
+      : path.resolve(configDir, storeFile);
+    const parent = path.dirname(resolvedFile);
+    if (!existsSync(parent)) {
+      throw new AppError("CONFIG_INVALID", `auth.oauth.${fieldName} parent directory does not exist: ${parent}`);
+    }
+  }
+  return {
+    ...oauth,
+    clientStoreFile: path.isAbsolute(oauth.clientStoreFile)
+      ? path.resolve(oauth.clientStoreFile)
+      : path.resolve(configDir, oauth.clientStoreFile),
+    tokenStoreFile: path.isAbsolute(oauth.tokenStoreFile)
+      ? path.resolve(oauth.tokenStoreFile)
+      : path.resolve(configDir, oauth.tokenStoreFile)
   };
 }
 

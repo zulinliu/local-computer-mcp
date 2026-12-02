@@ -155,7 +155,7 @@ async function main(): Promise<void> {
     if (remote && config.auth.mode === "none") {
       throw new AppError(
         "REMOTE_INSECURE_NOT_ACCEPTED",
-        "Remote exposure requires auth.mode bearer or cloudflare-access"
+        "Remote exposure requires auth.mode oauth, bearer, or cloudflare-access"
       );
     }
     if (command === "tunnel") {

@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyOptions } from "jose";
+import type { OAuthTokenVerifier } from "@modelcontextprotocol/sdk/server/auth/provider.js";
+import { subjectFromAuthInfo } from "./oauthProvider.js";
 import { AppError } from "../utils/errors.js";
 import type { AppConfig } from "../config/loader.js";
 import type { Subject, ToolScope } from "../types.js";
@@ -32,7 +34,7 @@ function bearerToken(request: IncomingMessage): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
-function authenticateBearer(config: AppConfig, request: IncomingMessage): Subject {
+export function authenticateBearer(config: AppConfig, request: IncomingMessage): Subject {
   const token = bearerToken(request);
   if (!token) throw new AppError("AUTHENTICATION_REQUIRED", "Bearer token is required");
   const match = config.auth.subjects.find((subject) => subject.token && constantTimeTokenMatch(token, subject.token));
@@ -42,6 +44,17 @@ function authenticateBearer(config: AppConfig, request: IncomingMessage): Subjec
     scopes: match.scopes ?? allScopes(config),
     roots: match.roots
   };
+}
+
+export function matchConfiguredBearer(config: AppConfig, request: IncomingMessage): Subject | null {
+  const token = bearerToken(request);
+  if (!token) return null;
+  const match = config.auth.subjects.find((subject) => subject.token && constantTimeTokenMatch(token, subject.token));
+  return match ? {
+    id: match.id,
+    scopes: match.scopes ?? allScopes(config),
+    roots: match.roots
+  } : null;
 }
 
 function cloudflareIssuer(config: AppConfig): string {
@@ -96,7 +109,11 @@ async function authenticateCloudflareAccess(config: AppConfig, request: Incoming
   };
 }
 
-export async function authenticateHttpRequest(config: AppConfig, request: IncomingMessage): Promise<Subject> {
+export async function authenticateHttpRequest(
+  config: AppConfig,
+  request: IncomingMessage,
+  oauthVerifier?: OAuthTokenVerifier
+): Promise<Subject> {
   switch (config.auth.mode) {
     case "none":
       return localSubject(config);
@@ -104,5 +121,23 @@ export async function authenticateHttpRequest(config: AppConfig, request: Incomi
       return authenticateBearer(config, request);
     case "cloudflare-access":
       return authenticateCloudflareAccess(config, request);
+    case "oauth":
+      if (!oauthVerifier) {
+        throw new AppError("CONFIG_INVALID", "OAuth authentication requires an OAuth provider");
+      }
+      return authenticateOAuth(config, request, oauthVerifier);
   }
+}
+
+export async function authenticateOAuth(
+  config: AppConfig,
+  request: IncomingMessage,
+  provider: OAuthTokenVerifier
+): Promise<Subject> {
+  const token = bearerToken(request);
+  if (!token) throw new AppError("AUTHENTICATION_REQUIRED", "Bearer token is required");
+  if (matchConfiguredBearer(config, request)) {
+    return authenticateBearer(config, request);
+  }
+  return subjectFromAuthInfo(config, await provider.verifyAccessToken(token));
 }

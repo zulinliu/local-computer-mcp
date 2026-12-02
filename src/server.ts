@@ -1,12 +1,18 @@
 import { randomUUID } from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import type { NextFunction, Request, Response } from "express";
+import express from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { IncomingMessage, ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
+import { mcpAuthRouter } from "@modelcontextprotocol/sdk/server/auth/router.js";
+import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import { AuditLogger } from "./audit/auditLogger.js";
 import { registerFilesystemTools, type ServerContext } from "./fs/fsTools.js";
-import { authenticateHttpRequest, localSubject } from "./security/auth.js";
+import { authenticateHttpRequest, matchConfiguredBearer, localSubject } from "./security/auth.js";
+import { LocalOAuthProvider, OAuthCompositeVerifier, subjectFromAuthInfo } from "./security/oauthProvider.js";
 import { SecurityPolicy, validateSecurityConfig } from "./security/policy.js";
 import { registerSearchTools } from "./search/searchTools.js";
 import { SearchManager } from "./search/searchManager.js";
@@ -14,6 +20,7 @@ import { ShellManager } from "./shell/shellManager.js";
 import { registerShellTools } from "./shell/shellTools.js";
 import { registerSystemTools } from "./system/systemTools.js";
 import type { AppConfig } from "./config/loader.js";
+import type { Subject } from "./types.js";
 
 export interface Managers {
   search: SearchManager;
@@ -66,68 +73,128 @@ interface HttpServerSession {
   subjectId: string;
 }
 
+interface AuthenticatedRequest extends Request {
+  subject?: Subject;
+}
+
 export async function runHttpServer(
   config: AppConfig,
   managers: Managers,
   options: { host: string; port: number }
 ): Promise<{ port: number; close: () => Promise<void>; closed: Promise<void> }> {
-  const { default: http } = await import("node:http");
   const sessions = new Map<string, HttpServerSession>();
   const policy = new SecurityPolicy(config);
   validateSecurityConfig(config);
-  const sendUnauthorized = (response: ServerResponse, message: string): void => {
-    response.writeHead(401, {
-      "content-type": "application/json",
-      ...(config.auth.mode === "bearer" ? { "www-authenticate": "Bearer" } : {})
-    }).end(JSON.stringify({ error: message }));
-  };
-  const httpServer = http.createServer(async (request, response) => {
-    try {
-      const pathname = request.url ? new URL(request.url, "http://localhost").pathname : "";
-      if (pathname === "/healthz") {
-        response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true }));
-        return;
-      }
-      if (pathname !== "/mcp") {
-        response.writeHead(404).end();
-        return;
-      }
-      let subject;
+  const app = createMcpExpressApp({ host: options.host });
+  app.use(express.json({ limit: "10mb" }));
+  app.use(express.urlencoded({ extended: false }));
+
+  app.use((request: Request, response: Response, next: NextFunction): void => {
+    response.setHeader("Access-Control-Allow-Origin", "*");
+    response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Mcp-Session-Id");
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    if (request.method === "OPTIONS") {
+      response.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  app.get("/healthz", (_request, response) => {
+    response.status(200).type("application/json").send({ ok: true });
+  });
+
+  app.post("/authorize", (request: Request, _response: Response, next: NextFunction): void => {
+    request.body = {
+      ...(request.query as Record<string, string>),
+      ...(typeof request.body === "object" && request.body ? request.body : {})
+    };
+    next();
+  });
+
+  if (config.auth.mode === "oauth") {
+    const oauth = config.auth.oauth;
+    if (!oauth) throw new Error("OAuth mode requires auth.oauth");
+    const provider = new LocalOAuthProvider(config, oauth);
+    app.post("/authorize/consent", express.urlencoded({ extended: false }), (request: Request, response: Response) => {
+      const consentId = typeof request.query.consent_id === "string" ? request.query.consent_id : "";
+      const decision = typeof request.query.decision === "string" ? request.query.decision : "";
       try {
-        subject = await authenticateHttpRequest(config, request);
-      } catch {
-        sendUnauthorized(response, "authentication required");
-        return;
+        provider.handleConsent(consentId, decision, response);
+      } catch (error) {
+        response.status(400).type("html").send(`<p>Authorization failed: ${error instanceof Error ? error.message : "unknown error"}</p>`);
       }
+    });
+    const issuerUrl = new URL(oauth.issuerUrl);
+    const scopesSupported = oauth.defaultScopes ?? config.security.defaultScopes;
+    app.use(mcpAuthRouter({ provider, issuerUrl, scopesSupported }));
+    app.use(requireBearerAuth({ verifier: new OAuthCompositeVerifier(config, provider) }));
+  } else {
+    app.use(async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (request.path === "/mcp") {
+          const authenticated = request as AuthenticatedRequest;
+          if (config.auth.mode === "bearer") {
+            const configured = matchConfiguredBearer(config, request);
+            if (configured) {
+              authenticated.subject = configured;
+              next();
+              return;
+            }
+          }
+          if (!authenticated.subject) {
+            authenticated.subject = await authenticateHttpRequest(config, request);
+          }
+        }
+        next();
+      } catch {
+        response.setHeader("WWW-Authenticate", "Bearer");
+        response.status(401).type("application/json").send({ error: "authentication required" });
+      }
+    });
+  }
+
+  const mcpHandler = async (request: Request, response: Response): Promise<void> => {
+    try {
+      const authenticated = request as AuthenticatedRequest;
+      const subject = config.auth.mode === "oauth" && request.auth
+        ? subjectFromAuthInfo(config, request.auth)
+        : authenticated.subject;
+      if (!subject) throw new Error("Authentication middleware did not run");
+
       const sessionId = request.headers["mcp-session-id"];
       const sessionIdValue = Array.isArray(sessionId) ? sessionId[0] : sessionId;
       if (request.method === "POST") {
-        const body = await readBody(request);
-        let parsedBody: unknown;
-        try {
-          parsedBody = JSON.parse(body);
-        } catch {
-          response.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({
+        const parsedBody = request.body;
+        if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
+          response.status(400).type("application/json").send({
             jsonrpc: "2.0",
             error: { code: -32700, message: "Parse error" },
             id: null
-          }));
+          });
           return;
         }
-        const message = parsedBody as { method?: string; id?: unknown; params?: { _meta?: { progressToken?: unknown } } };
+
         const existing = sessionIdValue ? sessions.get(sessionIdValue) : undefined;
         if (existing) {
           if (existing.subjectId !== subject.id) {
-            sendUnauthorized(response, "authentication required");
+            response.status(401).type("application/json").send({ error: "authentication required" });
             return;
           }
           await existing.transport.handleRequest(request, response, parsedBody);
           return;
         }
+
+        const message = parsedBody as {
+          method?: string;
+          id?: unknown;
+          params?: { _meta?: { progressToken?: unknown } };
+        };
         if (message.method !== "initialize") {
-          response.writeHead(400).end("Bad Request: missing MCP session");
+          response.status(400).send("Bad Request: missing MCP session");
           return;
         }
+
         const audit = new AuditLogger(
           config.logDir,
           config.audit.enabled,
@@ -160,27 +227,34 @@ export async function runHttpServer(
         await transport.handleRequest(request, response, parsedBody);
         return;
       }
+
       if (!sessionIdValue || !sessions.has(sessionIdValue)) {
-        response.writeHead(404).end();
+        response.status(404).end();
         return;
       }
       const session = sessions.get(sessionIdValue)!;
       if (session.subjectId !== subject.id) {
-        sendUnauthorized(response, "authentication required");
+        response.status(401).type("application/json").send({ error: "authentication required" });
         return;
       }
       if (request.method === "GET" || request.method === "DELETE") {
         await session.transport.handleRequest(request, response);
         return;
       }
-      response.writeHead(405).end();
+      response.status(405).end();
     } catch (error) {
       process.stderr.write(`HTTP error: ${String(error)}\n`);
-      if (!response.headersSent) response.writeHead(500).end();
+      if (!response.headersSent) response.status(500).end();
       else response.end();
     }
+  };
+
+  app.all("/mcp", mcpHandler);
+  app.use((_request, response) => {
+    response.status(404).end();
   });
 
+  const httpServer = http.createServer(app);
   httpServer.on("clientError", (_error, socket) => {
     socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
   });
@@ -193,31 +267,20 @@ export async function runHttpServer(
       else reject(new Error("HTTP server has no listen address"));
     });
   });
-  const port = address.port;
   const closed = new Promise<void>((resolve) => {
     httpServer.once("close", resolve);
   });
   process.stderr.write(
-    `local-computer-mcp HTTP listening on http://${options.host}:${port}/mcp (${process.pid})\n`
+    `local-computer-mcp HTTP listening on http://${options.host}:${address.port}/mcp (${process.pid})\n`
   );
   return {
-    port,
+    port: address.port,
     closed,
     close: async () => {
       for (const session of sessions.values()) await session.transport.close().catch(() => {});
-      await new Promise<void>((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
+      await new Promise<void>((resolve, reject) => {
+        httpServer.close((error) => error ? reject(error) : resolve());
+      });
     }
   };
-}
-
-async function readBody(request: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
-    size += buffer.length;
-    if (size > 10 * 1024 * 1024) throw new Error("MCP request body exceeds 10 MiB");
-    chunks.push(buffer);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }

@@ -9,7 +9,7 @@ export const rootSchema = z.object({
   mode: z.enum(["ro", "rw"]).default("rw")
 });
 
-export const authModeSchema = z.enum(["none", "bearer", "cloudflare-access"]);
+export const authModeSchema = z.enum(["none", "bearer", "cloudflare-access", "oauth"]);
 
 export const scopeSchema = z.enum([
   "fs:read",
@@ -35,6 +35,17 @@ export const subjectSchema = z.object({
   if (rootNames.size !== (subject.roots ?? []).length) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["roots"], message: "Duplicate root name" });
   }
+});
+
+export const oauthConfigSchema = z.object({
+  issuerUrl: z.string().url(),
+  accessTokenTtlSeconds: positiveInt.default(3600),
+  refreshTokenTtlSeconds: positiveInt.default(604800),
+  allowedRedirectUris: z.array(z.string().url()).min(1),
+  defaultScopes: z.array(scopeSchema).optional(),
+  defaultRoots: z.array(z.string()).optional(),
+  clientStoreFile: z.string().default("./oauth-clients.json"),
+  tokenStoreFile: z.string().default("./oauth-tokens.json")
 });
 
 export const configSchema = z.object({
@@ -122,6 +133,7 @@ export const configSchema = z.object({
           jwksUri: z.string().default("")
         })
         .prefault({}),
+      oauth: oauthConfigSchema.optional(),
     })
     .prefault({}),
   security: z
@@ -172,6 +184,7 @@ export const configSchema = z.object({
 });
 
 export type FileConfig = z.infer<typeof configSchema>;
+export type OAuthConfig = z.infer<typeof oauthConfigSchema>;
 
 export function parseConfig(raw: unknown): FileConfig {
   const parsed = configSchema.safeParse(raw);
