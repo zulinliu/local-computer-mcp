@@ -1,3 +1,6 @@
+# local-computer-mcp Release notes
+
+[中文](RELEASE_NOTES.md) | English
 
 ## 1.0.0 - 2026-12-02
 
@@ -10,7 +13,7 @@ The first stable release. Changes since 0.2.0:
 - OAuth Protected Resource Metadata endpoint.
 - Gemini Cloud MCP setup guide in `docs/RUNNING.md` (Chinese and English).
 - Brand assets and README facade: hero image, architecture diagram, and social preview (`docs/images/`).
-- Release and contribution process updates: GitHub Release notes now come from `docs/RELEASE_NOTES.md`; the package stays `private`, installs from source, and is not published to npm.
+- Release and contribution process updates: GitHub Release notes come from `CHANGELOG.md`; versions that need expanded notes also get details in `docs/RELEASE_NOTES.md`. The package stays `private`, installs from source, and is not published to npm.
 
 ### Fixed
 

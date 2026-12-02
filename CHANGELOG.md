@@ -60,5 +60,6 @@
 - Bearer 和 Cloudflare Access 身份认证、subject scopes/root 子集、HTTP session pinning、按 subject 配额、速率限制、command policy、本地 command approval，以及可选 Docker/Podman shell sandboxing。
 - Doctor diagnostics 和带有凭证 redaction 的 audit logging。
 
+[1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.1.0

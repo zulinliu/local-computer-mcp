@@ -1,3 +1,6 @@
+# Support
+
+[中文](SUPPORT.md) | English
 
 For bugs, regressions, documentation problems, and feature requests, open a [GitHub Issue](https://github.com/zulinliu/local-computer-mcp/issues). Include the affected commit, platform, Node.js version, and the output of:
 

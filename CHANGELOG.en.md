@@ -1,3 +1,6 @@
+# Changelog
+
+[中文](CHANGELOG.md) | English
 
 All notable changes are documented here. Formats follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
@@ -56,5 +59,6 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 - Bearer and Cloudflare Access authentication, subject scopes/root subsets, HTTP session pinning, per-subject quotas, rate limits, command policy, local command approval, and optional Docker/Podman shell sandboxing.
 - Doctor diagnostics and audit logging with credential redaction.
 
+[1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.1.0

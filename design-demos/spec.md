@@ -10,7 +10,7 @@
 ## 受众与场景
 
 1. **主**：Gemini 网页版用户。会一点命令行，愿意照着步骤配 Cloudflare Tunnel。痛点是"模型很聪明但看不到我的工作环境"。
-2. **次**：通用 MCP 客户端用户（竞品 A、Cursor、竞品 B 等）。他们要的是一个靠谱的本地 filesystem + shell server。
+2. **次**：通用 MCP 客户端用户（竞品 A、竞品 B、竞品 C 等）。他们要的是一个靠谱的本地 filesystem + shell server。
 
 ## 核心信息（按重要性）
 

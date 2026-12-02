@@ -1,6 +1,6 @@
 # local-computer-mcp Release notes
 
-中文 | [English](docs/RELEASE_NOTES.en.md)
+中文 | [English](RELEASE_NOTES.en.md)
 
 
 ## 1.0.0 - 2026-12-02
@@ -14,7 +14,7 @@
 - OAuth Protected Resource Metadata 端点。
 - `docs/RUNNING.md` 新增 Gemini Cloud MCP 连接指南（中文、英文）。
 - 品牌资产与 README 门面：首屏介绍图、连接原理图、社交预览图（`docs/images/`）。
-- 发布与贡献流程更新：GitHub Release 说明改由 `docs/RELEASE_NOTES.md` 提供；本包保持 `private`，从源码安装，不经 npm 发布。
+- 发布与贡献流程更新：GitHub Release 说明取自 `CHANGELOG.md`，需要展开的版本再在 `docs/RELEASE_NOTES.md` 补充详细说明；本包保持 `private`，从源码安装，不经 npm 发布。
 
 ### 修复
 

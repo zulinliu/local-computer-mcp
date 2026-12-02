@@ -1,3 +1,6 @@
+# Contributing to local-computer-mcp
+
+[中文](CONTRIBUTING.md) | English
 
 Thank you for helping improve `local-computer-mcp`. This project accepts bug reports, documentation improvements, tests, and focused feature proposals through GitHub Issues and pull requests.
 

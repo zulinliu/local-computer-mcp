@@ -1,3 +1,6 @@
+# Security Policy
+
+[中文](SECURITY.md) | English
 
 ## Supported version
 

@@ -1,3 +1,6 @@
+# Code of Conduct
+
+[中文](CODE_OF_CONDUCT.md) | English
 
 ## Our standard
 
