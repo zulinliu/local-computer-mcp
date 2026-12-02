@@ -10,7 +10,7 @@
 | 主标题 | 让 Gemini 读写你电脑上的文件、跑终端命令 |
 | 场景句 | Gemini 网页版现在能直接改你本地的项目了。 |
 | 英文一句话 | A small MCP server that gives Gemini file access and a terminal on your computer. |
-| 平台 | Linux · macOS · Windows · Node 22+ |
+| 平台 | Linux · macOS · Windows · Node 22.12+ |
 | 许可证 | Apache-2.0 |
 
 ## 能力分组

@@ -13,7 +13,7 @@
 
 ### 结果
 
-- `npm run build`（tsc --build）通过。
+- `npm run release:check`（typecheck + build + test + `npm pack --dry-run`）通过。
 - `npm test` 通过：16 个测试文件，45 个用例，0 失败。
 - 覆盖范围与 0.1.0/0.2.0 的回归一致（stdio、回环 HTTP、工具面冻结清单、OAuth、沙箱冒烟）。
 
@@ -131,7 +131,7 @@ Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
 
 ### Result
 
-- `npm run build` (`tsc --build`) passes.
+- `npm run release:check` (typecheck + build + test + `npm pack --dry-run`) passes.
 - `npm test` passes: 16 test files, 45 tests, 0 failures.
 - Coverage matches the 0.1.0/0.2.0 regression suite (stdio, loopback HTTP, frozen tool surface, OAuth, sandbox smoke).
 

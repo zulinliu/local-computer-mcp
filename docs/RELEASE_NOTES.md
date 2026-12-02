@@ -28,7 +28,9 @@
 
 - `package.json` 与配置默认版本对齐到 `1.0.0`。
 
-## 功能基线
+## 0.1.0 release candidate
+
+### 功能基线
 
 这个 release candidate 冻结 MVP tool surface，并包含 M7.1 transport/tool authorization。
 
@@ -145,7 +147,9 @@ The first stable release. Changes since 0.2.0:
 
 - `package.json` and the config default version are aligned to `1.0.0`.
 
-## Functional baseline
+## 0.1.0 release candidate
+
+### Functional baseline
 
 This release candidate freezes the MVP tool surface and includes M7.1 transport/tool authorization.
 

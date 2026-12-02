@@ -8,7 +8,7 @@
 
 Gemini 网页版碰不到你的电脑。装上这个 MCP server，它就能读你的项目文件、改代码、跑命令。
 
-`local-computer-mcp` 跑在你自己的电脑上，把这些能力开放给 MCP 客户端：文件读写、基于 ripgrep 的全文搜索、shell 会话、进程管理，以及 Cloudflare Tunnel 远程访问。Linux、macOS、Windows，Node.js 22+，共 22 个工具。
+`local-computer-mcp` 跑在你自己的电脑上，把这些能力开放给 MCP 客户端：文件读写、基于 ripgrep 的全文搜索、shell 会话、进程管理，以及 Cloudflare Tunnel 远程访问。Linux、macOS、Windows，Node.js 22.12+，共 22 个工具。
 
 [![CI](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
@@ -19,7 +19,7 @@ Gemini 网页版的接入步骤（OAuth 客户端凭证）见 [`docs/RUNNING.md`
 
 ## 环境要求
 
-- Node.js 22+；推荐使用 Node.js 24 LTS。
+- Node.js 22.12+；推荐使用 Node.js 24 LTS。
 - PATH 中提供 ripgrep（`rg`），或配置 `search.ripgrepPath`。
 - 仅 `tunnel --quick` 需要 `cloudflared`。
 - 仅启用可选 shell 沙箱时需要 Docker 或 Podman。
@@ -58,7 +58,7 @@ node dist/cli.js config validate
 node dist/cli.js stdio
 ```
 
-回环 Streamable HTTP 以及经过认证的远程模式记录在 [`docs/RUNNING.md`](docs/RUNNING.md)。远程 HTTP 和 Tunnel 模式要求 `auth.mode` 为 `bearer` 或 `cloudflare-access`。
+回环 Streamable HTTP 以及经过认证的远程模式记录在 [`docs/RUNNING.md`](docs/RUNNING.md)。远程 HTTP 和 Tunnel 模式要求 `auth.mode` 为 `bearer`、`cloudflare-access` 或 `oauth`。
 
 ![连接原理：Gemini 网页版经 Cloudflare Tunnel 连回本机](docs/images/architecture.png)
 
@@ -113,7 +113,7 @@ schema、默认值、scopes、配额、审批和沙箱选项记录在 [`docs/CON
 
 The Gemini web app can't reach your computer. Install this MCP server and it can read your project files, edit code, and run commands.
 
-`local-computer-mcp` runs on your own machine and exposes those capabilities to MCP clients: filesystem read/write, ripgrep-backed search, shell sessions, process management, and remote access through a Cloudflare Tunnel. Linux, macOS, and Windows on Node.js 22+, 22 tools in total.
+`local-computer-mcp` runs on your own machine and exposes those capabilities to MCP clients: filesystem read/write, ripgrep-backed search, shell sessions, process management, and remote access through a Cloudflare Tunnel. Linux, macOS, and Windows on Node.js 22.12+, 22 tools in total.
 
 [![CI](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
@@ -124,7 +124,7 @@ The Gemini web app setup steps (OAuth client credentials) are in the "Gemini Clo
 
 ## Requirements
 
-- Node.js 22+; Node.js 24 LTS is recommended.
+- Node.js 22.12+; Node.js 24 LTS is recommended.
 - ripgrep (`rg`) on PATH, or configure `search.ripgrepPath`.
 - `cloudflared` only for `tunnel --quick`.
 - Docker or Podman only when enabling the optional shell sandbox.
@@ -163,7 +163,7 @@ node dist/cli.js config validate
 node dist/cli.js stdio
 ```
 
-Loopback Streamable HTTP and authenticated remote modes are documented in [`docs/RUNNING.md`](docs/RUNNING.md). Remote HTTP and Tunnel modes require `auth.mode` to be `bearer` or `cloudflare-access`.
+Loopback Streamable HTTP and authenticated remote modes are documented in [`docs/RUNNING.md`](docs/RUNNING.md). Remote HTTP and Tunnel modes require `auth.mode` to be `bearer`, `cloudflare-access`, or `oauth`.
 
 ![How it connects: the Gemini web app reaches your machine through a Cloudflare Tunnel](docs/images/architecture.png)
 

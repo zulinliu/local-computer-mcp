@@ -33,7 +33,7 @@ Endpoint 是 `http://127.0.0.1:8787/mcp`。回环 bind 不需要 risk gate。
 
 ## 远程调试
 
-请单独安装 `cloudflared`。server 绝不会下载它。Quick Tunnel 现在要求已认证的 auth mode，并会创建公开可达的 URL：
+请单独安装 `cloudflared`。server 绝不会下载它。Quick Tunnel 现在要求已认证的 auth mode（`bearer`、`cloudflare-access` 或 `oauth`），并会创建公开可达的 URL：
 
 ```bash
 node dist/cli.js tunnel --quick --port 8787 \
@@ -179,7 +179,7 @@ The endpoint is `http://127.0.0.1:8787/mcp`. Loopback binds do not require a ris
 
 ## Remote debugging
 
-Install `cloudflared` separately. The server never downloads it. Quick Tunnel now requires an authenticated auth mode and creates a publicly reachable URL:
+Install `cloudflared` separately. The server never downloads it. Quick Tunnel now requires an authenticated auth mode (`bearer`, `cloudflare-access`, or `oauth`) and creates a publicly reachable URL:
 
 ```bash
 node dist/cli.js tunnel --quick --port 8787 \
