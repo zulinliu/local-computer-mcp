@@ -85,7 +85,16 @@ export async function runHttpServer(
   const sessions = new Map<string, HttpServerSession>();
   const policy = new SecurityPolicy(config);
   validateSecurityConfig(config);
-  const app = createMcpExpressApp({ host: options.host });
+  const allowedHosts: string[] = [];
+  allowedHosts.push("127.0.0.1", "localhost");
+  if (config.auth.mode === "oauth" && config.auth.oauth?.issuerUrl) {
+    try {
+      allowedHosts.push(new URL(config.auth.oauth.issuerUrl).hostname);
+    } catch {
+      // issuer URL validation happens in config loader; ignore parse errors here
+    }
+  }
+  const app = createMcpExpressApp({ host: options.host, allowedHosts: allowedHosts.length > 0 ? allowedHosts : undefined });
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: false }));
 
