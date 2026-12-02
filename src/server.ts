@@ -100,6 +100,7 @@ export async function runHttpServer(
     }
   }
   const app = createMcpExpressApp({ host: options.host, allowedHosts: allowedHosts.length > 0 ? allowedHosts : undefined });
+  app.set("trust proxy", 1);
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: false }));
 
