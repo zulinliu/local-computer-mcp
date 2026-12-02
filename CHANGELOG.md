@@ -6,6 +6,29 @@
 
 所有重要变更都记录在这里。格式遵循 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循 [Semantic Versioning](https://semver.org/)。
 
+## [1.0.0] - 2026-12-02
+
+### 新增
+
+- OAuth 2.1 客户端凭证（`client_credentials`），Gemini web Cloud MCP 已按 [`docs/RUNNING.md`](docs/RUNNING.md) 的指南实测连通。
+- `oauth create-client` 命令生成本地持久化的 Client ID/Secret。
+- OAuth Protected Resource Metadata 端点。
+- Gemini Cloud MCP 连接指南（中文、英文）。
+- 品牌资产与 README 门面（`docs/images/`）。
+
+### 修复
+
+- 重新添加 client_credentials 中间件，避免 client secret 泄漏。
+- DCR 响应返回 `client_secret`，供 `client_credentials` 使用。
+- 设置 `trust proxy`，支持 Cloudflare Tunnel 代理头部。
+- OAuth issuer 主机名允许通过 DNS rebinding 验证。
+- client store 文件变更时自动重新加载。
+
+### 变更
+
+- 版本对齐 `1.0.0`；本包保持 `private`，从源码安装，不经 npm 发布。
+- 详细说明见 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)。
+
 ## [0.2.0] - 2026-12-02
 
 ### 新增
@@ -44,6 +67,29 @@
 ## English
 
 All notable changes are documented here. Formats follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-02
+
+### Added
+
+- OAuth 2.1 client credentials (`client_credentials`). The Gemini web Cloud MCP flow was verified against the guide in [`docs/RUNNING.md`](docs/RUNNING.md).
+- `oauth create-client` command that generates locally persisted Client ID/Secret pairs.
+- OAuth Protected Resource Metadata endpoint.
+- Gemini Cloud MCP setup guide (Chinese and English).
+- Brand assets and README facade (`docs/images/`).
+
+### Fixed
+
+- Re-added the client_credentials middleware to prevent client secret leakage.
+- DCR responses return `client_secret` for `client_credentials`.
+- `trust proxy` is set so Cloudflare Tunnel proxy headers work.
+- OAuth issuer hostnames can pass DNS rebinding validation.
+- The client store reloads automatically when its file changes.
+
+### Changed
+
+- Version aligned to `1.0.0`; the package stays `private`, installs from source, and is not published to npm.
+- See [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) for the detailed notes.
 
 ## [0.2.0] - 2026-12-02
 

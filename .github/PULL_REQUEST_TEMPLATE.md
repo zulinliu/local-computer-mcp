@@ -15,7 +15,7 @@
 - [ ] `npm test`
 - [ ] `npm run build`
 - [ ] `npm audit --omit=dev`
-- [ ] 相关文档（含 `docs/RELEASE_NOTES.md`，如涉及用户可感知变化）已更新
+- [ ] 相关文档（含 `CHANGELOG.md`，如涉及用户可感知变化）已更新
 - [ ] 未加入凭证、个人路径、tunnel 主机名或真实文件内容
 
 ## 兼容性
@@ -39,7 +39,7 @@ Describe the problem and the focused solution.
 - [ ] `npm test`
 - [ ] `npm run build`
 - [ ] `npm audit --omit=dev`
-- [ ] Related docs updated (including `docs/RELEASE_NOTES.md` for user-visible changes)
+- [ ] Related docs updated (including `CHANGELOG.md` for user-visible changes)
 - [ ] No credentials, personal paths, tunnel hostnames, or real file contents added
 
 ## Compatibility

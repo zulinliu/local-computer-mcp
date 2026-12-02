@@ -18,9 +18,9 @@
 
 1. 确认 `main` 分支 CI 通过（Ubuntu/macOS/Windows × Node.js 22/24）。
 2. 更新 `package.json` 中的 `version` 字段。
-3. 更新 `docs/RELEASE_NOTES.md`：
-   - 在文件顶部新增版本条目：`## <version> - <日期>`，中文在前、英文在后。
-   - 分类用 `### 新增` / `### 修复` / `### 版本`（英文 `### Added` / `### Fixed` / `### Version`），参照 1.0.0 条目。
+3. 更新 `CHANGELOG.md`：
+   - 在文件顶部新增版本条目：`## [<version>] - <日期>`，中文在前、英文在后，分类遵循 Keep a Changelog。
+   - 需要展开的版本再在 `docs/RELEASE_NOTES.md` 顶部补详细说明（`## <version> - <日期>`），并在 CHANGELOG 条目里互链。
 4. 提交并推送：`git commit -m "chore: 发布 v<version>"`。
 5. 创建 tag 并推送：
    ```bash
@@ -29,12 +29,12 @@
    ```
 6. GitHub Actions 会自动执行：
    - 三平台 × 双 Node 版本回归。
-   - GitHub Release（提取 docs/RELEASE_NOTES.md 里对应 `## <version>` 的中文条目作为说明）。
+   - GitHub Release（提取 CHANGELOG.md 里对应 `## [<version>]` 的条目作为说明）。
 
 ### 发版检查清单
 
 - [ ] `package.json` 版本号已更新。
-- [ ] `docs/RELEASE_NOTES.md` 已包含新版本条目（中文 + 英文）。
+- [ ] `CHANGELOG.md` 已包含新版本条目（中文 + 英文）；需要展开时同步 `docs/RELEASE_NOTES.md`。
 - [ ] CI 已通过（三平台 × 双 Node 版本）。
 - [ ] tag 已推送到 GitHub。
 - [ ] GitHub Release 已创建。
@@ -77,9 +77,9 @@ The current version is tracked by the `version` field in `package.json`.
 
 1. Ensure CI passes on `main` (Ubuntu/macOS/Windows × Node.js 22/24).
 2. Update the `version` field in `package.json`.
-3. Update `docs/RELEASE_NOTES.md`:
-   - Add a new entry at the top of the file: `## <version> - <date>`, Chinese first, English second.
-   - Use `### Added` / `### Fixed` / `### Version` (Chinese `### 新增` / `### 修复` / `### 版本`); see the 1.0.0 entry.
+3. Update `CHANGELOG.md`:
+   - Add a new entry at the top of the file: `## [<version>] - <date>`, Chinese first, English second, following Keep a Changelog categories.
+   - For versions that need expanded notes, also add a detailed entry at the top of `docs/RELEASE_NOTES.md` (`## <version> - <date>`) and cross-link it from CHANGELOG.
 4. Commit and push: `git commit -m "chore: 发布 v<version>"`.
 5. Create and push a tag:
    ```bash
@@ -88,12 +88,12 @@ The current version is tracked by the `version` field in `package.json`.
    ```
 6. GitHub Actions will automatically:
    - Run regression on 3 platforms × 2 Node versions.
-   - Create a GitHub Release (using the corresponding docs/RELEASE_NOTES.md entry as notes).
+   - Create a GitHub Release (using the corresponding CHANGELOG.md entry as notes).
 
 ### Release checklist
 
 - [ ] `package.json` version updated.
-- [ ] `docs/RELEASE_NOTES.md` contains the new version entry (Chinese + English).
+- [ ] `CHANGELOG.md` contains the new version entry (Chinese + English); sync `docs/RELEASE_NOTES.md` when expanded notes are needed.
 - [ ] CI passed (3 platforms × 2 Node versions).
 - [ ] Tag pushed to GitHub.
 - [ ] GitHub Release created.

@@ -53,8 +53,8 @@ jobs:
         id: notes
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          awk -v header="## ${VERSION} " 'f && /^## /{exit} index($0, header)==1 {f=1; next} f' docs/RELEASE_NOTES.md > release-notes.md
-          if [ ! -s release-notes.md ]; then echo "No release notes entry for ${VERSION}" >&2; exit 1; fi
+          awk -v v="## [${VERSION}]" 'index($0, v)==1 {f=1; next} f && /^## \[/{exit} f' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then echo "No changelog entry for ${VERSION}" >&2; exit 1; fi
           cat release-notes.md
       - name: Create GitHub Release
         env:
