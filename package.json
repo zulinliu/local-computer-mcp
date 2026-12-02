@@ -2,7 +2,7 @@
   "name": "local-computer-mcp",
   "version": "1.0.0",
   "private": true,
-  "description": "Cross-platform MCP server for controlled local filesystem, search, shell, and process access",
+  "description": "MCP server that gives the Gemini web app local file, search, shell, and process access",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

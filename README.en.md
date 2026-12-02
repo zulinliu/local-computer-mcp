@@ -97,7 +97,7 @@ Schemas, defaults, scopes, quotas, approval, and sandbox options are documented 
 - Optional local approvals bind command/argv boundaries, cwd, environment, subject, and expiry.
 - Optional Docker/Podman sandboxing applies only to shell sessions; filesystem and search tools still run with the server OS identity.
 
-This software intentionally exposes powerful local capabilities. Keep roots narrow, prefer read-only roots, avoid granting remote subjects `fs:write` or `shell:run` unless required, and never expose an unisolated home directory. See [`SECURITY.md`](SECURITY.md).
+Tools run with the current operating-system user's permissions. Keep roots narrow, prefer read-only roots, avoid granting remote subjects `fs:write` or `shell:run` unless required, and never expose an unisolated home directory. See [`SECURITY.md`](SECURITY.md).
 
 ## Contributing
 

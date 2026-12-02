@@ -59,8 +59,6 @@ Gemini 网页版 → HTTPS（`mcp.example.com`）→ `cloudflared tunnel` → `h
 `mcp.example.com` 是 `docs/RUNNING.md` 里的示例域名。端口 8787 和端点路径 `/mcp` 也来自同一份文档。
 
 ## 不放的东西
-
-<<<<<<< HEAD
 star 数、用户评价、下载量、logo 墙（都没有）；Gemini 和 Cloudflare 的 logo、Gemini 的界面截图；竞品 A、竞品 B 等其他产品的名字。
 
 ## 第三方事实

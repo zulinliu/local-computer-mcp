@@ -97,7 +97,7 @@ schema、默认值、scopes、配额、审批和沙箱选项记录在 [`docs/CON
 - 可选本地审批绑定 command/argv 边界、cwd、environment、subject 和有效期。
 - 可选 Docker/Podman 沙箱只应用于 shell 会话；文件系统和搜索工具仍以 server 的 OS 身份运行。
 
-本软件有意暴露强大的本地能力。请保持 roots 尽量窄，优先使用只读 roots，除非确有需要，否则不要授予远程 subject `fs:write` 或 `shell:run`，并且绝不要暴露未隔离的 home directory。详见 [`SECURITY.md`](SECURITY.md)。
+本软件会让工具继承当前系统用户的权限。请保持 roots 尽量窄，优先使用只读 roots，除非确有需要，否则不要授予远程 subject `fs:write` 或 `shell:run`，并且绝不要暴露未隔离的 home directory。详见 [`SECURITY.md`](SECURITY.md)。
 
 ## 参与贡献
 
