@@ -121,6 +121,8 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
           throw new Error(`Invalid OAuth client record in store: ${id}`);
         }
         this.#clients.set(id, client);
+        const secret = (value as Record<string, unknown>).client_secret;
+        if (typeof secret === "string") this.#secrets.set(id, secret);
       }
     }
   }
@@ -161,15 +163,17 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     const clientSecret = randomBytes(32).toString("base64url");
     this.#secrets.set(id, clientSecret);
     const registered: RegisteredClient = {
-      ...client,
+      redirect_uris: client.redirect_uris ?? [],
+      token_endpoint_auth_method: "client_secret_post",
+      grant_types: ["client_credentials"],
+      response_types: [],
+      client_name: client.client_name ?? "mcp-client",
       client_id: id,
-      client_id_issued_at: issuedAt,
-      scopes: client.scope ? client.scope.split(/\s+/).filter(Boolean) : undefined,
-      roots: undefined
+      client_id_issued_at: issuedAt
     };
     this.#clients.set(id, registered);
     this.#save();
-    return { ...registered, client_secret: clientSecret };
+    return { redirect_uris: registered.redirect_uris, client_id: id, client_secret: clientSecret };
   }
 
   verifyClientSecret(clientIdValue: string, candidateSecret: string): boolean {
@@ -181,7 +185,10 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
   }
 
   #save(): void {
-    const records = Object.fromEntries(this.#clients);
+    const records: Record<string, unknown> = {};
+    for (const [id, client] of this.#clients) {
+      records[id] = { ...client, client_secret: this.#secrets.get(id) ?? "" };
+    }
     const temporary = `${this.#file}.${randomUUID()}.tmp`;
     const descriptor = openSync(temporary, "wx", 0o600);
     try {
