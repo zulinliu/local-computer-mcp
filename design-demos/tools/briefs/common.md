@@ -6,7 +6,7 @@
 
 一个装在用户自己电脑上的 MCP server，把本机的文件读写、全文搜索、终端命令、进程开放给 MCP 客户端。最主打的场景：Gemini 网页版本来碰不到用户的电脑，配上它之后能读项目、改文件、跑命令。项目名不改，叫 `local-computer-mcp`。气质要像工具，不像玩具，不吆喝。
 
-仓库在 `local-computer-mcp 仓库`，设计产物都在 `design-demos/`。
+仓库是本地的 `local-computer-mcp`，设计产物都在其中的 `design-demos/`。
 
 ## 先读这些，只读这些
 
