@@ -1,0 +1,5 @@
+  platform    ok    "linux x64"
+  root:home   ok    {"path": "~", "mode": "rw"}
+  ripgrep     ok    "PATH"
+  shell       ok    {"selected": "/usr/bin/zsh", "accountShell": "zsh"}
+  auth        ok    {"mode": "oauth", "subjects": 1, "tokenFile": "~/.config/local-computer-mcp/tokens.json", "remoteReady": true}

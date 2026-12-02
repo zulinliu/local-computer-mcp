@@ -1,0 +1,199 @@
+<html lang="zh-CN" data-canvas="1280x640" data-exports="1280x640,1600x800">
+<head>
+<meta charset="utf-8">
+<title>local-computer-mcp · 纸面工程图</title>
+<script type="application/json" id="font-manifest">
+{"Courier Prime": [400, 700], "Noto Serif SC": [400, 700]}
+</script>
+<style>
+<!--@fonts-->
+* { box-sizing: border-box; }
+/* 纸面：淡青晒图纸，就是 favicon 的淡青底 #CAECF2。想换回白纸只改这两个变量。 */
+:root { --paper: #CAECF2; --grid: #AED8E1; --ink: #1A1D21; --line-blue: #2B66C4; --sheet: #FFFFFF; }
+html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+body {
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Courier Prime", "Noto Serif SC", serif;
+}
+
+/* 图框 */
+.frame { position: absolute; inset: 24px; border: 2px solid #1A1D21; }
+
+/* 12 列网格线 */
+.g { position: absolute; top: 24px; bottom: 24px; width: 1px; background: var(--grid); }
+
+/* 标题组 */
+.title {
+  position: absolute; left: 48px; top: 44px; margin: 0;
+  font-family: "Noto Serif SC", serif; font-weight: 700;
+  font-size: 56px; line-height: 66px; letter-spacing: 0;
+}
+.scene {
+  position: absolute; left: 48px; top: 196px; margin: 0;
+  font-family: "Noto Serif SC", serif; font-weight: 400;
+  font-size: 20px; line-height: 30px;
+}
+.en {
+  position: absolute; left: 48px; top: 234px; margin: 0;
+  font-size: 14px; line-height: 22px; color: #404E63;
+}
+
+/* 浏览器窗格 */
+.browser {
+  position: absolute; left: 48px; top: 316px; width: 284px; height: 244px;
+  border: 1px solid var(--ink); background: var(--sheet);
+}
+.chrome {
+  height: 34px; border-bottom: 1px solid var(--ink);
+  display: flex; align-items: center; padding-left: 12px;
+}
+.addr { width: 176px; height: 16px; border: 1px solid #404E63; }
+.page {
+  position: absolute; left: 0; right: 0; top: 35px; bottom: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Noto Serif SC", serif; font-size: 22px;
+}
+
+/* 线与轮廓 */
+.wires { position: absolute; left: 0; top: 0; }
+.tree { position: absolute; left: 864px; top: 256px; width: 352px; height: 200px; }
+.tree .row {
+  position: absolute; left: 0; line-height: 20px; font-size: 13px; white-space: nowrap;
+}
+.tree .i1 { padding-left: 20px; }
+.tree .i2 { padding-left: 44px; }
+.tree svg { position: absolute; left: 0; top: 0; }
+.pc-label {
+  position: absolute; left: 1032px; top: 136px; width: 200px; margin: 0;
+  text-align: right; font-family: "Noto Serif SC", serif; font-size: 14px; line-height: 18px;
+  color: #404E63;
+}
+
+/* 终端框 */
+.term {
+  position: absolute; left: 864px; top: 176px; width: 352px; height: 56px;
+  border: 1px solid var(--ink); background: var(--sheet);
+}
+.term-head {
+  height: 20px; border-bottom: 1px solid var(--ink);
+  padding: 0 10px; font-size: 13px; line-height: 20px; color: #404E63;
+}
+.term-body { padding: 0 10px; font-size: 14px; line-height: 34px; }
+
+/* 线上标注 */
+.lb { position: absolute; margin: 0; font-size: 14px; line-height: 18px; white-space: nowrap; }
+.lb-https  { left: 348px; top: 410px; }
+.lb-tunnel { left: 469px; top: 410px; width: 158px; text-align: center; font-weight: 700; }
+.lb-host   { left: 348px; top: 448px; }
+.lb-sh     { left: 622px; top: 448px; width: 126px; text-align: right; }
+.lb-mascot {
+  left: 604px; top: 486px; width: 144px; text-align: right;
+  font-family: "Noto Serif SC", serif;
+}
+
+/* 吉祥物 */
+.mascot { position: absolute; left: 764px; top: 402px; width: 72px; height: 72px; display: block; }
+
+/* 图签 */
+.tblock {
+  position: absolute; left: 748px; top: 532px; width: 508px; height: 84px;
+  border-collapse: collapse; table-layout: fixed; background: var(--sheet);
+}
+.tblock td {
+  border: 1px solid var(--ink); padding: 0 10px; height: 28px;
+  vertical-align: middle; white-space: nowrap;
+}
+.tblock .k {
+  width: 64px; font-family: "Noto Serif SC", serif; font-size: 12px; color: #404E63;
+}
+.tblock .v { font-size: 14px; }
+.tblock .k2 { width: 52px; }
+.tblock .v2 { width: 140px; }
+</style>
+</head>
+<body>
+
+<div class="frame"></div>
+<div class="g" style="left:48px"></div>
+<div class="g" style="left:148px"></div>
+<div class="g" style="left:248px"></div>
+<div class="g" style="left:348px"></div>
+<div class="g" style="left:448px"></div>
+<div class="g" style="left:548px"></div>
+<div class="g" style="left:648px"></div>
+<div class="g" style="left:748px"></div>
+<div class="g" style="left:848px"></div>
+<div class="g" style="left:948px"></div>
+<div class="g" style="left:1048px"></div>
+<div class="g" style="left:1148px"></div>
+<div class="g" style="left:1232px"></div>
+
+<h1 class="title">让 Gemini 读写<br>你电脑上的文件、跑终端命令</h1>
+<p class="scene">Gemini 网页版现在能直接改你本地的项目了。</p>
+<p class="en">A small MCP server that gives Gemini file access<br>and a terminal on your computer.</p>
+<p class="pc-label">你的电脑</p>
+
+<svg class="wires" width="1280" height="640" viewBox="0 0 1280 640" aria-hidden="true">
+  <!-- 你的电脑：虚线轮廓 -->
+  <rect x="848.5" y="160.5" width="383" height="339" style="fill:var(--paper)" stroke="var(--ink)" stroke-width="1" stroke-dasharray="7 4"/>
+  <!-- 隧道线 -->
+  <path d="M332 438 H800" fill="none" stroke="var(--line-blue)" stroke-width="2"/>
+  <path d="M800 438 V204 H864" fill="none" stroke="var(--line-blue)" stroke-width="1"/>
+  <rect x="328.5" y="434.5" width="7" height="7" style="fill:var(--paper)" stroke="var(--line-blue)" stroke-width="1.5"/>
+  <rect x="861.5" y="201.5" width="5" height="5" style="fill:var(--sheet)" stroke="var(--line-blue)" stroke-width="1"/>
+  <!-- 吉祥物引出线 -->
+  <circle cx="780" cy="474" r="2" fill="var(--ink)"/>
+  <path d="M780 474 L748 506 H604" fill="none" stroke="var(--ink)" stroke-width="1"/>
+</svg>
+
+<div class="browser">
+  <div class="chrome"><div class="addr"></div></div>
+  <div class="page">Gemini 网页版</div>
+</div>
+
+<div class="term">
+  <div class="term-head">127.0.0.1:8787</div>
+  <div class="term-body">local-computer-mcp</div>
+</div>
+
+<div class="tree">
+  <svg width="352" height="200" viewBox="0 0 352 200" aria-hidden="true">
+    <g fill="none" stroke="var(--ink)" stroke-width="1">
+      <path d="M8.5 30 V190"/>
+      <path d="M8.5 30.5 H16"/><path d="M8.5 130.5 H16"/><path d="M8.5 150.5 H16"/>
+      <path d="M8.5 170.5 H16"/><path d="M8.5 190.5 H16"/>
+      <path d="M32.5 50 V110"/>
+      <path d="M32.5 50.5 H40"/><path d="M32.5 70.5 H40"/><path d="M32.5 90.5 H40"/><path d="M32.5 110.5 H40"/>
+    </g>
+  </svg>
+  <span class="row" style="top:0">local-computer-mcp/</span>
+  <span class="row i1" style="top:20px">src/</span>
+  <span class="row i2" style="top:40px">fs/</span>
+  <span class="row i2" style="top:60px">search/</span>
+  <span class="row i2" style="top:80px">shell/</span>
+  <span class="row i2" style="top:100px">system/</span>
+  <span class="row i1" style="top:120px">docs/</span>
+  <span class="row i1" style="top:140px">test/</span>
+  <span class="row i1" style="top:160px">package.json</span>
+  <span class="row i1" style="top:180px">README.md</span>
+</div>
+
+<p class="lb lb-https">HTTPS</p>
+<p class="lb lb-tunnel">cloudflared tunnel</p>
+<p class="lb lb-host">mcp.example.com</p>
+<p class="lb lb-sh">Streamable HTTP</p>
+<p class="lb lb-mascot">以你的系统用户身份运行</p>
+
+<img class="mascot" src="__img:brand/mascot-512.png__" width="72" height="72" alt="">
+
+<table class="tblock">
+  <colgroup><col class="k"><col><col class="k2"><col class="v2"></colgroup>
+  <tr><td class="k">名称</td><td class="v">local-computer-mcp</td><td class="k k2">许可</td><td class="v v2">Apache-2.0</td></tr>
+  <tr><td class="k">平台</td><td class="v" colspan="3">Linux · macOS · Windows</td></tr>
+  <tr><td class="k">运行</td><td class="v" colspan="3">Node 22+ · Streamable HTTP</td></tr>
+</table>
+
+</body>
+</html>

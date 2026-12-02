@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas="1280x640" data-exports="1280x640,1600x800">
+<head>
+<meta charset="utf-8">
+<title>local-computer-mcp</title>
+<script type="application/json" id="font-manifest">
+{"IBM Plex Mono": [400], "Noto Sans SC": [400]}
+</script>
+<style>
+<!--@fonts-->
+:root {
+  --bg: #0E1116;
+  --face: #181D24;
+  --line: #272D37;
+  --edge: #3B4451;
+  --white: #FFFFFF;
+  --grey: #8B94A3;
+  --blue: #4E8EE8;
+  --cyan: #CAECF2;
+}
+html, body { width: 1280px; height: 640px; margin: 0; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--white);
+  font-family: "IBM Plex Mono", "Noto Sans SC", monospace;
+  font-weight: 400;
+}
+
+/* 面板：贴左、上、下三边出血 */
+.panel {
+  position: absolute; left: 0; top: 0; width: 728px; height: 640px;
+  box-sizing: border-box;
+  background: var(--face);
+  border-right: 1px solid var(--edge);
+}
+.panel-head {
+  position: absolute; left: 48px; top: 40px; width: 632px; height: 24px;
+  line-height: 24px; font-size: 16px; color: var(--grey);
+}
+.panel-head .count { position: absolute; right: 0; top: 0; }
+
+/* 显示屏 */
+.display {
+  position: absolute; left: 48px; top: 80px; width: 632px; height: 400px;
+  box-sizing: border-box; padding: 7px 23px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+}
+.cols, .row { position: relative; }
+.cols {
+  height: 24px; line-height: 24px;
+  font-family: "Noto Sans SC", sans-serif; font-size: 12px; color: var(--grey);
+}
+.row { height: 40px; line-height: 40px; font-size: 16px; }
+.cols::after, .row::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+  height: 1px; background: var(--line);
+}
+.row:last-child::after { display: none; }
+.c-name { position: absolute; left: 0; top: 0; }
+.c-st { position: absolute; right: 264px; top: 0; text-align: right; color: var(--blue); }
+.c-val { position: absolute; right: 0; top: 0; text-align: right; }
+.row .c-name { color: var(--grey); }
+.row .c-st, .row .c-val { font-size: 20px; }
+.row .c-val { color: var(--white); }
+
+/* 控制区：四个平键 */
+.keys { position: absolute; left: 48px; top: 544px; display: flex; gap: 16px; }
+.key {
+  width: 120px; height: 48px; box-sizing: border-box; padding: 0 12px;
+  border: 1px solid var(--edge); border-radius: 4px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.key .k { font-size: 16px; line-height: 24px; }
+.key .n {
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 14px; line-height: 24px; color: var(--grey);
+}
+
+/* 电源指示灯 */
+.lamp {
+  position: absolute; left: 608px; top: 520px; width: 72px; height: 72px;
+  border-radius: 8px; background: var(--cyan);
+  display: flex; align-items: center; justify-content: center;
+}
+.lamp img { display: block; width: 60px; height: 60px; margin-left: -3px; }
+
+/* 右侧文字栏 */
+.side { position: absolute; left: 776px; top: 40px; width: 456px; }
+.name { font-size: 16px; line-height: 24px; color: var(--grey); }
+h1 {
+  margin: 24px 0 0;
+  font-family: "Noto Sans SC", sans-serif; font-weight: 400;
+  font-size: 56px; line-height: 72px; color: var(--white);
+}
+.scene {
+  margin: 16px 0 0;
+  font-family: "Noto Sans SC", sans-serif; font-size: 20px; line-height: 32px; color: var(--white);
+}
+.en { margin: 24px 0 0; font-size: 16px; line-height: 24px; color: var(--grey); }
+.foot-rule { position: absolute; left: 776px; top: 544px; width: 456px; height: 1px; background: var(--line); }
+.foot { position: absolute; left: 776px; top: 568px; width: 456px; font-size: 16px; line-height: 24px; color: var(--grey); }
+</style>
+</head>
+<body>
+  <section class="panel">
+    <div class="panel-head"><span>doctor</span><span class="count">共 9 项</span></div>
+    <div class="display">
+      <div class="cols"><span class="c-name">检查项</span><span class="c-st">状态</span><span class="c-val">值</span></div>
+      <div class="row"><span class="c-name">platform</span><span class="c-st">ok</span><span class="c-val">linux x64</span></div>
+      <div class="row"><span class="c-name">node</span><span class="c-st">ok</span><span class="c-val">v24.18.0</span></div>
+      <div class="row"><span class="c-name">root:home</span><span class="c-st">ok</span><span class="c-val">~ · rw</span></div>
+      <div class="row"><span class="c-name">ripgrep</span><span class="c-st">ok</span><span class="c-val">PATH</span></div>
+      <div class="row"><span class="c-name">shell</span><span class="c-st">ok</span><span class="c-val">zsh 5.9</span></div>
+      <div class="row"><span class="c-name">cloudflared</span><span class="c-st">ok</span><span class="c-val">已安装</span></div>
+      <div class="row"><span class="c-name">auth</span><span class="c-st">ok</span><span class="c-val">oauth · remote ready</span></div>
+      <div class="row"><span class="c-name">oauth</span><span class="c-st">ok</span><span class="c-val">metadata 200</span></div>
+      <div class="row"><span class="c-name">storage</span><span class="c-st">ok</span><span class="c-val">可写</span></div>
+    </div>
+    <div class="keys">
+      <div class="key"><span class="k">fs</span><span class="n">11</span></div>
+      <div class="key"><span class="k">search</span><span class="n">3</span></div>
+      <div class="key"><span class="k">shell</span><span class="n">5</span></div>
+      <div class="key"><span class="k">process</span><span class="n">2</span></div>
+    </div>
+    <div class="lamp"><img src="__img:brand/mascot-512.png__" alt=""></div>
+  </section>
+
+  <section class="side">
+    <div class="name">local-computer-mcp</div>
+    <h1>让 Gemini 读写<br>你电脑上的文件、<br>跑终端命令</h1>
+    <p class="scene">Gemini 网页版现在能直接改你本地的项目了。</p>
+    <p class="en">A small MCP server that gives Gemini file<br>access and a terminal on your computer.</p>
+  </section>
+  <div class="foot-rule"></div>
+  <div class="foot">Linux · macOS · Windows · Node 22+</div>
+</body>
+</html>

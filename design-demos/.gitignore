@@ -1,0 +1,10 @@
+.font-cache/
+polish/
+__pycache__/
+# 参照板是设计过程材料，含第三方页面截图，不入库
+ref-board*.jpg
+refs/
+# 未选中的吉祥物候选留在本地，不入库（共 14 MB）；定稿源图 B2.png 入库
+ip-candidates/A?.png
+ip-candidates/B1.png
+ip-candidates/B3.png

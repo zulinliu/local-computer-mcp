@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas="1280x640" data-exports="1280x640,1600x800">
+<head>
+<meta charset="utf-8">
+<title>local-computer-mcp</title>
+<script type="application/json" id="font-manifest">
+{"Noto Sans SC": [400, 700], "Noto Sans Mono": [400, 500]}
+</script>
+<style>
+<!--@fonts-->
+:root {
+  --ink: #1A1D21;
+  --slate: #404E63;
+  --gray: #65707F;
+  --rule: rgba(26, 29, 33, 0.16);
+}
+* { box-sizing: border-box; }
+html, body { width: 1280px; height: 640px; margin: 0; overflow: hidden; }
+body {
+  background: #FFFFFF;
+  color: var(--ink);
+  font-family: "Noto Sans SC", sans-serif;
+}
+.page {
+  width: 1280px;
+  height: 640px;
+  padding: 40px 24px 28px 48px;
+  display: grid;
+  grid-template-columns: 600px 536px;
+  column-gap: 48px;
+}
+.left { display: flex; flex-direction: column; height: 100%; }
+.name { margin: 0; font: 500 20px/26px "Noto Sans Mono", monospace; }
+h1 {
+  margin: 16px 0 0;
+  font: 700 56px/66px "Noto Sans SC", sans-serif;
+  letter-spacing: 0;
+}
+.scene { margin: 20px 0 0; font: 400 20px/28px "Noto Sans SC", sans-serif; }
+.en { margin: 4px 0 0; font: 400 14px/20px "Noto Sans Mono", monospace; color: var(--slate); }
+table.caps {
+  margin-top: 24px;
+  width: 600px;
+  border-collapse: collapse;
+  font-family: "Noto Sans Mono", "Noto Sans SC", monospace;
+}
+.caps td {
+  height: 32px;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  vertical-align: middle;
+}
+.caps tr:last-child td { border-bottom: 1px solid var(--rule); }
+.caps .p { width: 150px; font: 500 15px/1 "Noto Sans Mono", monospace; }
+.caps .c { font-size: 16px; font-weight: 400; line-height: 1; }
+.caps .n {
+  width: 48px;
+  text-align: right;
+  font: 400 15px/1 "Noto Sans Mono", monospace;
+  color: var(--slate);
+}
+.foot {
+  margin: auto 0 0;
+  font: 400 14px/20px "Noto Sans Mono", monospace;
+  color: var(--gray);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+}
+.mascot {
+  display: block;
+  width: 400px;
+  height: 400px;
+  position: relative;
+  left: -4px;
+  margin-bottom: -22px;
+}
+.plinth {
+  margin-left: auto;
+  display: flex;
+  font: 400 14px/24px "Noto Sans Mono", monospace;
+  color: var(--gray);
+}
+.plinth .col { display: flex; flex-direction: column; width: 21ch; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="left">
+    <p class="name">local-computer-mcp</p>
+    <h1>让 Gemini 读写<br>你电脑上的文件、<br>跑终端命令</h1>
+    <p class="scene">Gemini 网页版现在能直接改你本地的项目了。</p>
+    <p class="en">A small MCP server that gives Gemini file access <br>and a terminal on your computer.</p>
+    <table class="caps">
+      <tr><td class="p">fs_*</td><td class="c">读写文件</td><td class="n">11</td></tr>
+      <tr><td class="p">search_*</td><td class="c">全文搜索</td><td class="n">3</td></tr>
+      <tr><td class="p">shell_*</td><td class="c">执行命令</td><td class="n">5</td></tr>
+      <tr><td class="p">process_*</td><td class="c">查看和结束进程</td><td class="n">2</td></tr>
+      <tr><td class="p">system_info</td><td class="c">环境诊断</td><td class="n">1</td></tr>
+    </table>
+    <p class="foot">Linux · macOS · Windows · Node 22+ · Apache-2.0</p>
+  </div>
+  <div class="stage">
+    <img class="mascot" src="__img:brand/mascot-512.png__" width="400" height="400" alt="local-computer-mcp">
+    <div class="plinth">
+      <div class="col"><span>fs_copy</span><span>fs_create_directory</span><span>fs_delete</span><span>fs_edit_blocks</span><span>fs_list</span><span>fs_move</span><span>fs_read_media</span><span>fs_read_text</span></div>
+      <div class="col"><span>fs_stat</span><span>fs_tree</span><span>fs_write_file</span><span>search_more</span><span>search_start</span><span>search_stop</span><span>shell_kill</span><span>shell_list</span></div>
+      <div class="col"><span>shell_read</span><span>shell_start</span><span>shell_write</span><span>process_list</span><span>process_kill</span><span>system_info</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
