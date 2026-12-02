@@ -41,7 +41,7 @@ node dist/cli.js tunnel --quick --port 8787 \
   --risk-accepted-by "short-lived-debug-user"
 ```
 
-启动前将 `auth.mode` 设置为 `bearer` 或 `cloudflare-access`。Bearer token 客户端发送：
+启动前将 `auth.mode` 设置为 `bearer`、`cloudflare-access` 或 `oauth`。Bearer token 客户端发送：
 
 ```text
 Authorization: Bearer <token>

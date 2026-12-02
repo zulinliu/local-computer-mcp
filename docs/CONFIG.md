@@ -146,7 +146,7 @@
 
 ## 身份认证与 subjects
 
-HTTP mode `none` 只服务本地回环客户端，并将请求视为可信本地 subject。非回环 bind 和 quick Tunnel mode 要求 `auth.mode` 为 `bearer` 或 `cloudflare-access`；stdio 仍是可信本地所有者 transport。
+HTTP mode `none` 只服务本地回环客户端，并将请求视为可信本地 subject。非回环 bind 和 quick Tunnel mode 要求 `auth.mode` 为 `bearer`、`cloudflare-access` 或 `oauth`；stdio 仍是可信本地所有者 transport。
 
 Bearer subjects 可以内联定义，也可以从单独的 JSON token 文件加载：
 
