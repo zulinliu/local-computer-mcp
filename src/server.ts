@@ -17,7 +17,7 @@ import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middlew
 import { AuditLogger } from "./audit/auditLogger.js";
 import { registerFilesystemTools, type ServerContext } from "./fs/fsTools.js";
 import { authenticateHttpRequest, matchConfiguredBearer, localSubject } from "./security/auth.js";
-import { LocalOAuthProvider, OAuthCompositeVerifier, subjectFromAuthInfo } from "./security/oauthProvider.js";
+import { LocalClientsStore, LocalOAuthProvider, OAuthCompositeVerifier, subjectFromAuthInfo } from "./security/oauthProvider.js";
 import { SecurityPolicy, validateSecurityConfig } from "./security/policy.js";
 import { registerSearchTools } from "./search/searchTools.js";
 import { SearchManager } from "./search/searchManager.js";
@@ -144,10 +144,31 @@ export async function runHttpServer(
     const resourceServerUrl = new URL(oauth.issuerUrl);
     resourceServerUrl.pathname = "/mcp";
     const scopesSupported = oauth.defaultScopes ?? config.security.defaultScopes;
+    app.use("/token", express.urlencoded({ extended: false }), async (request: Request, response: Response, next: NextFunction) => {
+      if (request.method !== "POST" || request.body?.grant_type !== "client_credentials") { next(); return; }
+      const clientId = typeof request.body?.client_id === "string" ? request.body.client_id : "";
+      const clientSecret = typeof request.body?.client_secret === "string" ? request.body.client_secret : "";
+      if (!clientId || !clientSecret) {
+        response.status(400).json({ error: "invalid_request", error_description: "client_id and client_secret are required" });
+        return;
+      }
+      const clientsStore = provider.clientsStore;
+      if (!(clientsStore instanceof LocalClientsStore) || !clientsStore.verifyClientSecret(clientId, clientSecret)) {
+        response.status(401).json({ error: "invalid_client", error_description: "Invalid client credentials" });
+        return;
+      }
+      const client = await clientsStore.getClient(clientId);
+      if (!client) {
+        response.status(401).json({ error: "invalid_client", error_description: "Unknown client" });
+        return;
+      }
+      const tokens = provider.issueClientCredentialsTokens(clientId, client as unknown as Record<string, unknown>);
+      response.status(200).json(tokens);
+    });
     app.use(mcpAuthMetadataRouter({
       oauthMetadata: {
         ...createOAuthMetadata({ provider, issuerUrl, scopesSupported }),
-        grant_types_supported: ["authorization_code", "refresh_token"]
+        grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"]
       },
       resourceServerUrl,
       scopesSupported,
