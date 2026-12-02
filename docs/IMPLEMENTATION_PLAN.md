@@ -227,3 +227,22 @@ Status: M7.1-M7.4 implemented locally and covered by Linux regression.
 - stronger audit credential redaction and explicit OS-identity boundary.
 
 Runtime validation completed for Docker on an isolated Linux NAS with Docker Engine 28.5.2 and a real MCP SDK stdio client. Podman runtime smoke remains deferred until a host with Podman is available.
+
+## Milestone M8 - OAuth 2.1 authorization
+
+Status: design complete, implementation not started.
+
+- add `"oauth"` to `auth.mode` enum with `auth.oauth` configuration section.
+- migrate HTTP server from raw `node:http` to SDK `createMcpExpressApp()`.
+- implement `LocalOAuthProvider` using SDK `OAuthServerProvider` interface.
+- implement `LocalClientsStore` and token store (file-backed JSON).
+- install SDK `mcpAuthRouter` for OAuth metadata, DCR, authorize, token, revoke.
+- use SDK `requireBearerAuth` middleware for `/mcp` token verification.
+- add server-rendered authorization page with scope/root consent.
+- support Bearer Token and OAuth access_token simultaneously.
+- end-to-end test: DCR → authorize → token → MCP tool call.
+- update bilingual documentation and CHANGELOG.
+
+Target version: **0.2.0** (MINOR — backward-compatible new feature).
+
+Detailed design: see `docs/DESIGN.md` → "OAuth 2.1 设计方案（M8 规划）".

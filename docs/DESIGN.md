@@ -307,6 +307,190 @@ Command policy 是在 shell/search session 启动时评估的应用层护栏。�
 - 对嵌入 command text 的任意凭证提供更强的 redaction。
 - 更丰富的远程专用 read-only 或 limited profiles。
 
+## OAuth 2.1 设计方案（M8 规划）
+
+### 背景
+
+0.1.0 仅支持 `none`（本地回环）和 `bearer`（静态 token）两种认证模式。Gemini web 端、Cursor 等现代 MCP 客户端在 "Cloud MCP" 模式下要求 OAuth 2.1 授权码 + PKCE 流程，包括 Dynamic Client Registration 和授权服务器元数据发现。静态 Bearer Token 无法满足这些客户端的协议要求。
+
+### 调研结论
+
+#### 两种认证方式对比
+
+| 维度 | Bearer Token（现有） | OAuth 2.1 Authorization Code + PKCE |
+|------|---------------------|-------------------------------------|
+| 协议复杂度 | 低：静态字符串比对 | 中高：授权码、PKCE、DCR、元数据发现 |
+| 安全性 | 静态凭证永不过期，泄露后无法自动撤销 | access_token 短期有效（默认 1h），支持 revocation |
+| 客户端兼容性 | Claude Code、curl、任何 HTTP 客户端 | Gemini web、Cursor、Windsurf、VS Code Copilot |
+| 运维成本 | 最低：配置文件写入 token 即可 | 中等：需要运行授权页面、管理客户端注册 |
+| 适用场景 | CLI 工具、脚本、CI/CD、单人快速调试 | 多客户端 web 应用、生产远程访问、需要审计 |
+
+#### 成熟参考实现
+
+| 项目 | OAuth 实现 | 认证方式 | 特点 |
+|------|-----------|---------|------|
+| MCP SDK TypeScript 1.32.2 | `mcpAuthRouter` + `OAuthServerProvider` 接口 | 内建完整 OAuth 2.1 框架 | 元数据/DCR/PKCE/授权码/撤销全实现，内置 rate limiting |
+| Cloudflare Workers OAuth Provider | `@cloudflare/workers-oauth-provider` | OAuth 2.1 完整实现 | Edge 部署，Cloudflare KV 存储 |
+| Better Auth MCP Plugin | `@better-auth/mcp` | OAuth + session 管理 | 复用 Better Auth 生态 |
+| Cherry Studio / 5ire | 自建 OAuth 网关 | OAuth 2.1 proxy | 中间层转发模式 |
+| Desktop Commander | 无 OAuth | 静态 token | 本地 stdio 模式，不需要 OAuth |
+
+**核心发现**：MCP SDK TypeScript 1.32.2 已经内建了完整的 OAuth 2.1 授权服务器框架（`mcpAuthRouter`、`OAuthServerProvider`、`requireBearerAuth`、`createMcpExpressApp`），包括 Express 5.x 依赖、元数据端点、Dynamic Client Registration、PKCE 验证和 rate limiting。实现成本因此大幅降低：我们只需要实现 `OAuthServerProvider` 接口的业务逻辑（客户端存储、授权码存储、token 签发/验证），协议层由 SDK 处理。
+
+#### 设计决策：两种认证方式都支持
+
+**结论：Bearer Token 和 OAuth 2.1 都保留，互不替代。**
+
+理由：
+1. Bearer Token 满足 CLI 脚本、CI/CD 和快速调试场景，运维成本最低。
+2. OAuth 2.1 是 MCP 规范推荐的标准认证方式，是 Gemini web 等客户端的唯一选项。
+3. 两者共存时客户端可以按能力自动选择：支持 OAuth 的客户端走 OAuth 流程，仅支持 Bearer 的客户端继续使用静态 token。
+4. SDK 的 `requireBearerAuth` middleware 可以同时服务两种模式：OAuth 签发的 token 和静态配置的 token 都通过同一入口验证。
+
+### 架构设计
+
+#### 整体架构
+
+```
+┌──────────────────────────────────────────────────────┐
+│                  Express App                          │
+│                                                        │
+│  ┌──────────────┐  ┌────────────┐  ┌────────────┐    │
+│  │ OAuth Router │  │ Bearer Auth│  │ /healthz   │    │
+│  │ (SDK 内建)   │  │ Middleware │  │            │    │
+│  │ /.well-known │  │ (SDK 内建) │  │            │    │
+│  │ /register    │  │            │  │            │    │
+│  │ /authorize   │  │            │  │            │    │
+│  │ /token       │  │            │  │            │    │
+│  │ /revoke      │  │            │  │            │    │
+│  └──────┬───────┘  └─────┬──────┘  └────────────┘    │
+│         │                 │                            │
+│  ┌──────▼────────┐  ┌────▼────────┐                     │
+│  │ LocalOAuth    │  │ MCP Route   │                     │
+│  │ Provider      │  │ /mcp        │                     │
+│  │ (我们实现)    │  │             │                     │
+│  └───────────────┘  └─────────────┘                     │
+│                                                        │
+│  ┌────────────────────────────────────────────────┐   │
+│  │       StreamableHTTPServerTransport             │   │
+│  │       (现有 MCP SDK transport)                   │   │
+│  └────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────┘
+```
+
+#### 从 raw node:http 迁移到 Express
+
+SDK 的 OAuth 路由和 bearer auth middleware 都基于 Express 5.x。当前 server 使用 raw `node:http`。迁移路径：
+
+1. 使用 SDK 的 `createMcpExpressApp()` 替换 `http.createServer()`。它自动处理 DNS rebinding protection。
+2. 将现有 `/healthz` 和 `/mcp` 路由迁移为 Express 路由。
+3. 当 `auth.mode === "oauth"` 时，安装 `mcpAuthRouter` 和 `requireBearerAuth`。
+4. 当 `auth.mode` 为 `bearer` 或 `cloudflare-access` 时，保留现有 `authenticateHttpRequest()` 作为 Express middleware。
+5. StreamableHTTPServerTransport 通过 `transport.handleRequest(req, res, body)` 与 Express 完全兼容（SDK 自带示例已验证）。
+
+这是一次 transport 层替换，不是底部重构。工具注册、安全策略、session 管理、shell/fs/search manager 完全不变。
+
+#### LocalOAuthProvider 实现
+
+实现 SDK 的 `OAuthServerProvider` 接口，新增文件 `src/security/oauthProvider.ts`：
+
+```typescript
+class LocalOAuthProvider implements OAuthServerProvider {
+  clientsStore: LocalClientsStore;
+  async authorize(client, params, res): Promise<void>;
+  async challengeForAuthorizationCode(client, code): Promise<string>;
+  async exchangeAuthorizationCode(client, code, verifier?, redirectUri?, resource?): Promise<OAuthTokens>;
+  async exchangeRefreshToken(client, refreshToken, scopes?, resource?): Promise<OAuthTokens>;
+  async verifyAccessToken(token): Promise<AuthInfo>;
+  async revokeToken?(client, request): Promise<void>;
+}
+```
+
+#### Token 映射到 Subject
+
+OAuth 签发的 access_token 在验证时映射为现有 `Subject` 类型：
+
+- `AuthInfo.clientId` → `Subject.id`
+- `AuthInfo.scopes` → `Subject.scopes`（映射为 `ToolScope`）
+- `AuthInfo.extra.roots` → `Subject.roots`
+
+OAuth 客户端注册时指定 `scopes`（映射到 `ToolScope`）和 `roots`（映射到配置的 root names）。这与现有 Bearer Token 的 subject 模型完全一致。
+
+#### 配置扩展
+
+`auth.mode` 添加 `"oauth"` 选项。新增 `auth.oauth` 配置节：
+
+```jsonc
+{
+  "auth": {
+    "mode": "oauth",
+    "oauth": {
+      "issuerUrl": "https://mcp.example.com",
+      "accessTokenTtlSeconds": 3600,
+      "refreshTokenTtlSeconds": 604800,
+      "authorizationPagePath": "./oauth-authorize.html",
+      "allowedRedirectUris": ["https://gemini.google.com/callback"],
+      "defaultScopes": ["fs:read", "fs:write", "search:run", "shell:run"],
+      "defaultRoots": ["home"],
+      "clientStoreFile": "./oauth-clients.json",
+      "tokenStoreFile": "./oauth-tokens.json"
+    }
+  }
+}
+```
+
+`tokenFile`（Bearer 静态 token）在 `mode: "oauth"` 下仍然生效，作为兼容入口。`authenticateHttpRequest` 同时接受 OAuth 签发的 token 和 Bearer 静态 token。
+
+#### 授权页面
+
+`/authorize` 需要用户确认。设计为极简单页面：server 返回内嵌 HTML，列出客户端名称、请求的 scopes 和 roots，用户点击 "批准" 或 "拒绝"，批准后重定向到 `redirect_uri?code=xxx&state=yyy`。MVP 阶段使用简单的 server-rendered HTML（无外部依赖）。
+
+#### 安全约束
+
+1. PKCE 强制启用（SDK 默认）。
+2. `redirect_uri` 必须在 `allowedRedirectUris` 或 DCR 注册列表中。
+3. access_token 默认 1 小时过期，refresh_token 默认 7 天。
+4. Token revocation 端点由 SDK 自动安装。
+5. SDK 内置 rate limiting 覆盖所有 OAuth 端点。
+6. 非 `none` auth mode 仍需要非回环 bind 的 risk gate（现有逻辑不变）。
+
+#### OAuth 2.1 与 Cloudflare Tunnel 的额外配置
+
+Bearer Token 和 OAuth 2.1 通过 Cloudflare Tunnel 发布远程时的隧道配置完全相同（hostname → `127.0.0.1:8787`）。差异在于 server 侧配置和浏览器交互流程：
+
+| 配置项 | Bearer Token | OAuth 2.1 | 差异说明 |
+|--------|-------------|-----------|---------|
+| Tunnel ingress | 相同 | 相同 | `hostname: mcp.example.com → http://127.0.0.1:8787` |
+| server bind | 相同 | 相同 | `--host 127.0.0.1 --port 8787` |
+| risk gate | 相同 | 相同 | 非回环 bind 均需 `--allow-public-insecure-tunnel` |
+| `auth.oauth.issuerUrl` | 不需要 | **必须** | 必须设置为公网 HTTPS URL（如 `https://mcp.example.com`），SDK 强制校验 HTTPS |
+| `auth.oauth.allowedRedirectUris` | 不需要 | **必须** | 必须包含 Gemini 等客户端的 OAuth 回调地址 |
+| CORS middleware | 不需要 | **需要** | 浏览器端客户端（Gemini web）会发送 OPTIONS preflight 请求 |
+| 浏览器交互 | 无 | **有** | 用户浏览器需访问 `/authorize` 页面批准授权，页面通过 tunnel 提供 |
+| Cookie | 不需要 | 可能需要 | 授权页面可能需要 session cookie 跟踪流程（`Secure` + `SameSite=Lax`） |
+
+额外配置步骤（相对 Bearer Token）：
+
+1. 配置 `auth.oauth.issuerUrl` 为公网 HTTPS URL（不是 `http://127.0.0.1:8787`）。
+2. 配置 `auth.oauth.allowedRedirectUris` 包含目标客户端的回调地址。
+3. Express app 添加 CORS middleware（`cors` 包或手动 `OPTIONS` 处理），允许浏览器端客户端 preflight。
+4. 其余隧道配置（cloudflared ingress、DNS、端口映射）与 Bearer Token 完全相同，无需改动。
+
+关键点：OAuth 的 `/authorize` 页面通过同一个 tunnel 提供（`https://mcp.example.com/authorize`），用户浏览器直接访问该 URL，无需额外端口或服务。
+
+### 版本定义
+
+本功能作为 **0.2.0** 发布。语义版本变更：`MINOR`（向后兼容的新功能——`auth.mode` 新增 `"oauth"`，`auth.oauth` 配置节是新增字段，现有配置文件无需修改即可继续工作）。
+
+### 风险评估
+
+| 风险 | 影响 | 缓解 |
+|------|------|------|
+| Express 迁移引入行为差异 | HTTP 路由/中间件行为变化 | SDK 示例验证了兼容性；现有 38 个测试提供回归保障 |
+| 授权页面安全性 | redirect_uri 开放重定向 | 白名单校验 + SDK PKCE |
+| token 文件权限 | token 泄露 | 与现有 tokens.json 相同的 0600 权限要求 |
+| Gemini 未公开 OAuth 协议细节 | 元数据格式可能不匹配 | MCP 规范是标准；Gemini 声明支持 MCP OAuth |
+
 ## English
 
 This document records the reviewed design for `local-computer-mcp`. Security hardening is deliberately postponed until the functional baseline is complete and tested, including Cloudflare Tunnel remote debugging. Safety gates that prevent accidental exposure are part of the functional design.

@@ -10,6 +10,8 @@
 
 ### 新增
 
+- OAuth 2.1 授权码 + PKCE 流程设计方案（目标版本 0.2.0），支持 Gemini web 等需要 OAuth 的 MCP 客户端。
+
 - Apache-2.0 开源治理、贡献、支持、安全策略、行为准则以及 issue/PR templates。
 - 针对 npm dependencies 和 GitHub Actions 的 Dependabot updates。
 - Named Tunnel 运行时验证，以及 Claude Code 本地/远程 MCP smoke report。
