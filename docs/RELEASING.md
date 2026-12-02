@@ -18,7 +18,7 @@
 
 1. 确认 `main` 分支 CI 通过（Ubuntu/macOS/Windows × Node.js 22/24）。
 2. 更新 `package.json` 中的 `version` 字段。
-3. 更新 `CHANGELOG.md`：
+3. 更新 `docs/RELEASE_NOTES.md`：
    - 将 `[Unreleased]` 下的内容移入新的版本号条目（如 `## [0.2.0] - 2026-12-03`）。
    - 保持分类（`### Added`、`### Changed`、`### Fixed`、`### Security` 等）。
    - 更新底部链接。
@@ -30,13 +30,13 @@
    ```
 6. GitHub Actions 会自动执行：
    - 三平台 × 双 Node 版本回归。
-   - GitHub Release（使用 CHANGELOG 对应条目作为说明）。
+   - GitHub Release（使用 docs/RELEASE_NOTES.md 对应条目作为说明）。
    - npm publish（需要配置 `NPM_TOKEN` secret）。
 
 ### 发版检查清单
 
 - [ ] `package.json` 版本号已更新。
-- [ ] `CHANGELOG.md` 已包含新版本条目（中文 + 英文）。
+- [ ] `docs/RELEASE_NOTES.md` 已包含新版本条目（中文 + 英文）。
 - [ ] CI 已通过（三平台 × 双 Node 版本）。
 - [ ] tag 已推送到 GitHub。
 - [ ] GitHub Release 已创建。
@@ -79,7 +79,7 @@ The current version is tracked by the `version` field in `package.json`.
 
 1. Ensure CI passes on `main` (Ubuntu/macOS/Windows × Node.js 22/24).
 2. Update the `version` field in `package.json`.
-3. Update `CHANGELOG.md`:
+3. Update `docs/RELEASE_NOTES.md`:
    - Move `[Unreleased]` content into a new version entry (e.g. `## [0.2.0] - 2026-12-03`).
    - Keep category headings (`### Added`, `### Changed`, `### Fixed`, `### Security`, etc.).
    - Update bottom links.
@@ -91,13 +91,13 @@ The current version is tracked by the `version` field in `package.json`.
    ```
 6. GitHub Actions will automatically:
    - Run regression on 3 platforms × 2 Node versions.
-   - Create a GitHub Release (using the corresponding CHANGELOG entry as notes).
+   - Create a GitHub Release (using the corresponding docs/RELEASE_NOTES.md entry as notes).
    - Publish to npm (requires `NPM_TOKEN` secret configured).
 
 ### Release checklist
 
 - [ ] `package.json` version updated.
-- [ ] `CHANGELOG.md` contains the new version entry (Chinese + English).
+- [ ] `docs/RELEASE_NOTES.md` contains the new version entry (Chinese + English).
 - [ ] CI passed (3 platforms × 2 Node versions).
 - [ ] Tag pushed to GitHub.
 - [ ] GitHub Release created.

@@ -60,4 +60,9 @@ Gemini 网页版 → HTTPS（`mcp.example.com`）→ `cloudflared tunnel` → `h
 
 ## 不放的东西
 
+<<<<<<< HEAD
 star 数、用户评价、下载量、logo 墙（都没有）；Gemini 和 Cloudflare 的 logo、Gemini 的界面截图；竞品 A、竞品 B 等其他产品的名字。
+
+## 第三方事实
+
+Gemini 网页版的地址是 `gemini.google.com`。核实方式：2026-12-02 `curl -L https://gemini.google.com`，域名解析并重定向到该地址；本机网络未能完成 HTTPS 握手（http 000），内容未抓取。图上只以地址栏文字出现，不画 Gemini 界面。

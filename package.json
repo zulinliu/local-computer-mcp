@@ -1,6 +1,6 @@
 {
   "name": "local-computer-mcp",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Cross-platform MCP server for controlled local filesystem, search, shell, and process access",
   "type": "module",

@@ -4,6 +4,21 @@
 
 ## 中文
 
+## 2026-12-02 Linux 1.0.0 发布门禁
+
+### 环境
+
+- Product build：1.0.0。
+- Host：Linux x86_64，Node.js v24.18.0。
+
+### 结果
+
+- `npm run build`（tsc --build）通过。
+- `npm test` 通过：16 个测试文件，45 个用例，0 失败。
+- 覆盖范围与 0.1.0/0.2.0 的回归一致（stdio、回环 HTTP、工具面冻结清单、OAuth、沙箱冒烟）。
+
+本次为版本号对齐与文档/品牌资产变更，未改动运行时代码逻辑（`src/config/schema.ts` 的版本默认值除外）。
+
 ## 2026-12-01 Linux 与 Claude Code smoke
 
 ### 环境
@@ -106,6 +121,21 @@ Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
 - 在具有 Podman 的主机上进行 Podman sandbox runtime smoke。
 
 ## English
+
+## 2026-12-02 Linux 1.0.0 release gate
+
+### Environment
+
+- Product build: 1.0.0.
+- Host: Linux x86_64, Node.js v24.18.0.
+
+### Result
+
+- `npm run build` (`tsc --build`) passes.
+- `npm test` passes: 16 test files, 45 tests, 0 failures.
+- Coverage matches the 0.1.0/0.2.0 regression suite (stdio, loopback HTTP, frozen tool surface, OAuth, sandbox smoke).
+
+This release changes version alignment plus docs and brand assets only; no runtime logic changed apart from the version default in `src/config/schema.ts`.
 
 ## 2026-12-01 Linux and Claude Code smoke
 

@@ -17,7 +17,7 @@
 {
   "server": {
     "name": "local-computer-mcp",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "roots": [
     {
@@ -45,7 +45,7 @@
 {
   "server": {
     "name": "local-computer-mcp",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "roots": [],
   "fs": {
@@ -256,7 +256,7 @@ Override with `--config <path>`.
 {
   "server": {
     "name": "local-computer-mcp",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "roots": [
     {
@@ -284,7 +284,7 @@ Override with `--config <path>`.
 {
   "server": {
     "name": "local-computer-mcp",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "roots": [],
   "fs": {

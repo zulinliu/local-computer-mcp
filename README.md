@@ -1,15 +1,21 @@
 # local-computer-mcp
 
+[![local-computer-mcp：让 Gemini 读写你电脑上的文件、跑终端命令](docs/images/hero.png)](docs/images/hero.png)
+
 [中文](#中文) | [English](#english)
 
 ## 中文
 
-`local-computer-mcp` 是一个跨平台 MCP server，用于受控访问本地计算机：检查和编辑文件系统、基于 ripgrep 的搜索、shell 会话、进程检查，以及 Cloudflare 快速 Tunnel 调试。
+Gemini 网页版碰不到你的电脑。装上这个 MCP server，它就能读你的项目文件、改代码、跑命令。
+
+`local-computer-mcp` 跑在你自己的电脑上，把这些能力开放给 MCP 客户端：文件读写、基于 ripgrep 的全文搜索、shell 会话、进程管理，以及 Cloudflare Tunnel 远程访问。Linux、macOS、Windows，Node.js 22+，共 22 个工具。
 
 [![CI](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-> 状态：0.1.0 release candidate。工具接口已冻结，身份认证、授权、subject 隔离、速率限制、命令策略、可选审批和可选容器沙箱等安全加固已实现。它本身并不是 OS 级沙箱。
+> 状态：1.0.0。工具接口已冻结，身份认证、授权、subject 隔离、速率限制、命令策略、可选审批和可选容器沙箱等安全加固已实现。它本身并不是 OS 级沙箱。
+
+Gemini 网页版的接入步骤（OAuth 客户端凭证）见 [`docs/RUNNING.md`](docs/RUNNING.md) 的「Gemini Cloud MCP 连接指南」。
 
 ## 环境要求
 
@@ -36,7 +42,7 @@ CI 覆盖 Ubuntu、macOS 和 Windows 上的 Node.js 22 与 24。
 
 ```jsonc
 {
-  "server": { "name": "local-computer-mcp", "version": "0.1.0" },
+  "server": { "name": "local-computer-mcp", "version": "1.0.0" },
   "roots": [
     { "name": "work", "path": "~/work", "mode": "rw" },
     { "name": "docs", "path": "~/Documents/reference", "mode": "ro" }
@@ -53,6 +59,8 @@ node dist/cli.js stdio
 ```
 
 回环 Streamable HTTP 以及经过认证的远程模式记录在 [`docs/RUNNING.md`](docs/RUNNING.md)。远程 HTTP 和 Tunnel 模式要求 `auth.mode` 为 `bearer` 或 `cloudflare-access`。
+
+![连接原理：Gemini 网页版经 Cloudflare Tunnel 连回本机](docs/images/architecture.png)
 
 ## MCP client 配置
 
@@ -103,12 +111,16 @@ schema、默认值、scopes、配额、审批和沙箱选项记录在 [`docs/CON
 
 ## English
 
-`local-computer-mcp` is a cross-platform MCP server for controlled local computer access: filesystem inspection/editing, ripgrep-backed search, shell sessions, process inspection, and Cloudflare quick Tunnel debugging.
+The Gemini web app can't reach your computer. Install this MCP server and it can read your project files, edit code, and run commands.
+
+`local-computer-mcp` runs on your own machine and exposes those capabilities to MCP clients: filesystem read/write, ripgrep-backed search, shell sessions, process management, and remote access through a Cloudflare Tunnel. Linux, macOS, and Windows on Node.js 22+, 22 tools in total.
 
 [![CI](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zulinliu/local-computer-mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-> Status: 0.1.0 release candidate. The tool surface is frozen and security hardening is implemented for authentication, authorization, subject isolation, rate limits, command policy, optional approval, and optional container sandboxing. It is not an OS-level sandbox by itself.
+> Status: 1.0.0. The tool surface is frozen and security hardening is implemented for authentication, authorization, subject isolation, rate limits, command policy, optional approval, and optional container sandboxing. It is not an OS-level sandbox by itself.
+
+The Gemini web app setup steps (OAuth client credentials) are in the "Gemini Cloud MCP setup guide" section of [`docs/RUNNING.md`](docs/RUNNING.md).
 
 ## Requirements
 
@@ -135,7 +147,7 @@ Create `~/.config/local-computer-mcp/config.jsonc` on Linux/macOS, or `%APPDATA%
 
 ```jsonc
 {
-  "server": { "name": "local-computer-mcp", "version": "0.1.0" },
+  "server": { "name": "local-computer-mcp", "version": "1.0.0" },
   "roots": [
     { "name": "work", "path": "~/work", "mode": "rw" },
     { "name": "docs", "path": "~/Documents/reference", "mode": "ro" }
@@ -152,6 +164,8 @@ node dist/cli.js stdio
 ```
 
 Loopback Streamable HTTP and authenticated remote modes are documented in [`docs/RUNNING.md`](docs/RUNNING.md). Remote HTTP and Tunnel modes require `auth.mode` to be `bearer` or `cloudflare-access`.
+
+![How it connects: the Gemini web app reaches your machine through a Cloudflare Tunnel](docs/images/architecture.png)
 
 ## MCP client configuration
 

@@ -1,8 +1,32 @@
-# local-computer-mcp 0.1.0 release candidate
+# local-computer-mcp Release notes
 
 [中文](#中文) | [English](#english)
 
 ## 中文
+
+## 1.0.0 - 2026-12-02
+
+第一个稳定版。相对 0.2.0 的变化：
+
+### 新增
+
+- OAuth 2.1 客户端凭证（`client_credentials`）。Gemini 网页版 Cloud MCP 按 `docs/RUNNING.md` 的连接指南实测可用。
+- `oauth create-client` 命令生成本地持久化的 Client ID/Secret。
+- OAuth Protected Resource Metadata 端点。
+- `docs/RUNNING.md` 新增 Gemini Cloud MCP 连接指南（中文、英文）。
+- 品牌资产与 README 门面：首屏介绍图、连接原理图、社交预览图（`docs/images/`）。
+
+### 修复
+
+- 重新添加 client_credentials 中间件，避免 client secret 泄漏。
+- DCR 响应返回 `client_secret`，供 `client_credentials` 使用。
+- 设置 `trust proxy`，支持 Cloudflare Tunnel 代理头部。
+- OAuth issuer 主机名允许通过 DNS rebinding 验证。
+- client store 文件变更时自动重新加载。
+
+### 版本
+
+- `package.json` 与配置默认版本对齐到 `1.0.0`。
 
 ## 功能基线
 
@@ -96,6 +120,30 @@ npm run release:check
 并且 CI 必须在 Ubuntu、macOS 和 Windows 的 Node.js 22 与 24 上通过。Linux suite 已在本地运行。macOS/Windows 结果依赖 CI remote execution。
 
 ## English
+
+## 1.0.0 - 2026-12-02
+
+The first stable release. Changes since 0.2.0:
+
+### Added
+
+- OAuth 2.1 client credentials (`client_credentials`). The Gemini web app Cloud MCP flow was verified against the guide in `docs/RUNNING.md`.
+- `oauth create-client` command that generates locally persisted Client ID/Secret pairs.
+- OAuth Protected Resource Metadata endpoint.
+- Gemini Cloud MCP setup guide in `docs/RUNNING.md` (Chinese and English).
+- Brand assets and README facade: hero image, architecture diagram, and social preview (`docs/images/`).
+
+### Fixed
+
+- Re-added the client_credentials middleware to prevent client secret leakage.
+- DCR responses return `client_secret` for `client_credentials`.
+- `trust proxy` is set so Cloudflare Tunnel proxy headers work.
+- OAuth issuer hostnames can pass DNS rebinding validation.
+- The client store reloads automatically when its file changes.
+
+### Version
+
+- `package.json` and the config default version are aligned to `1.0.0`.
 
 ## Functional baseline
 

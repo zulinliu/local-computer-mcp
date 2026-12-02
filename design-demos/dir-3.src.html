@@ -47,9 +47,13 @@ body {
 }
 .chrome {
   height: 34px; border-bottom: 1px solid var(--ink);
-  display: flex; align-items: center; padding-left: 12px;
+  display: flex; align-items: center; padding: 0 12px;
 }
-.addr { width: 176px; height: 16px; border: 1px solid #404E63; }
+.addr {
+  width: 260px; height: 16px; border: 1px solid #404E63;
+  display: flex; align-items: center; padding: 0 8px;
+  font-size: 12px; line-height: 16px; color: #404E63;
+}
 .page {
   position: absolute; left: 0; right: 0; top: 35px; bottom: 0;
   display: flex; align-items: center; justify-content: center;
@@ -58,7 +62,7 @@ body {
 
 /* 线与轮廓 */
 .wires { position: absolute; left: 0; top: 0; }
-.tree { position: absolute; left: 864px; top: 256px; width: 352px; height: 200px; }
+.tree { position: absolute; left: 864px; top: 266px; width: 352px; height: 200px; }
 .tree .row {
   position: absolute; left: 0; line-height: 20px; font-size: 13px; white-space: nowrap;
 }
@@ -149,7 +153,7 @@ body {
 </svg>
 
 <div class="browser">
-  <div class="chrome"><div class="addr"></div></div>
+  <div class="chrome"><div class="addr">gemini.google.com</div></div>
   <div class="page">Gemini 网页版</div>
 </div>
 
