@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { closeSync, existsSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, writeSync } from "node:fs";
 import type { Response } from "express";
 import {
   AccessDeniedError,
@@ -106,6 +106,7 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
   readonly #allowedRedirectUris: string[];
   readonly #clients = new Map<string, RegisteredClient>();
   readonly #secrets = new Map<string, string>();
+  #lastLoadedAt = 0;
 
   constructor(file: string, allowedRedirectUris: string[]) {
     this.#file = file;
@@ -125,9 +126,11 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
         if (typeof secret === "string") this.#secrets.set(id, secret);
       }
     }
+    this.#lastLoadedAt = existsSync(this.#file) ? statSync(this.#file).mtimeMs : 0;
   }
 
   async getClient(clientIdValue: string): Promise<OAuthClientInformationFull | undefined> {
+    this.#reloadIfChanged();
     return this.#clients.get(clientIdValue);
   }
 
@@ -177,6 +180,7 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
   }
 
   verifyClientSecret(clientIdValue: string, candidateSecret: string): boolean {
+    this.#reloadIfChanged();
     const stored = this.#secrets.get(clientIdValue);
     if (!stored) return false;
     const left = Buffer.from(candidateSecret, "utf8");
@@ -197,6 +201,25 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
       closeSync(descriptor);
     }
     renameSync(temporary, this.#file);
+    this.#lastLoadedAt = statSync(this.#file).mtimeMs;
+  }
+
+  #reloadIfChanged(): void {
+    if (!existsSync(this.#file)) return;
+    const currentMtime = statSync(this.#file).mtimeMs;
+    if (currentMtime <= this.#lastLoadedAt) return;
+    this.#lastLoadedAt = currentMtime;
+    const parsed: unknown = JSON.parse(readFileSync(this.#file, "utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+    for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const client = value as RegisteredClient;
+      if (!client || typeof client.client_id !== "string") continue;
+      if (!this.#clients.has(id)) {
+        this.#clients.set(id, client);
+        const secret = (value as Record<string, unknown>).client_secret;
+        if (typeof secret === "string") this.#secrets.set(id, secret);
+      }
+    }
   }
 }
 
