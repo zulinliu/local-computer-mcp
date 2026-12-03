@@ -31,8 +31,8 @@
 
 截至 2026-12-03：
 
-- 稳定版：`v1.0.0`。
-- `main` 在 `v1.0.0` 之后已完成一轮全量代码/安全/文档评审与三阶段修复（4 项 P0 安全加固、16 项 P1 核心缺陷修复、审计正则 ReDoS 修复、测试孤儿进程治理及文档/`AGENTS.md` 对齐），尚未发布新 tag，未发布内容见 `CHANGELOG.md` 的 `Unreleased`；本地测试现为 18 个测试文件 / 61 个用例，0 失败。
+- 稳定版：`v1.1.0`（包含 4 项 P0 安全加固、16 项 P1 核心缺陷修复、审计正则 ReDoS 修复、测试孤儿进程治理及文档/`AGENTS.md` 对齐）。
+- 未发布内容以 `CHANGELOG.md` 的 `Unreleased` 为准；本地测试现为 18 个测试文件 / 61 个用例，0 失败。
 - 工具面：22 个 tools。
   - `fs_*` 11 个。
   - `search_*` 3 个。
@@ -280,7 +280,6 @@ CI：
 ## 13. 未完成和待确认
 
 - 推送 `main`（本地领先 `origin/main` 6 个提交）并验证三平台 × 双 Node CI 矩阵（Ubuntu / macOS / Windows × Node 22 / 24）。
-- 决定下一个安全与修复版本号（`v1.0.1` 或 `v1.1.0`），并按 `docs/RELEASING.md` 对齐版本号、切分双语 `CHANGELOG` 与 `RELEASE_NOTES`、打 tag 发布。
 - 真实 Docker 守护进程复验新增的 `--cap-drop ALL`、`--security-opt no-new-privileges` 与 `--env-file` 沙箱参数（当前已由单元测试覆盖）。
 - GitHub Support：清理旧 commit `cc796a10...`、`4d6a043...` 的缓存、PR #5 快照和不可达对象；当前 refs 已干净。
 - GitHub Social preview：需要手动在仓库 Settings 上传 `docs/images/social-preview.png`。

@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
 ### 新增
 
 - `AUTHORS.md` 和 `AUTHORS.en.md` 声明 zulinliu 是唯一作者和维护者。
@@ -36,6 +38,8 @@
 ### 变更
 
 - 关闭 Dependabot；依赖更新由 zulinliu 手工验证、修改并提交。
+- 修复 `AuditLogger` URL/私钥脱敏正则在长文本下的灾难性回溯（ReDoS）。
+- 版本对齐 `1.1.0`；详细安全升级与迁移说明见 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)。
 
 ## [1.0.0] - 2026-12-03
 
@@ -92,5 +96,6 @@
 - Bearer 和 Cloudflare Access 身份认证、subject scopes/root 子集、HTTP session pinning、按 subject 配额、速率限制、command policy、本地 command approval，以及可选 Docker/Podman shell sandboxing。
 - Doctor diagnostics 和带有凭证 redaction 的 audit logging。
 
+[1.1.0]: https://github.com/zulinliu/local-computer-mcp/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.2.0

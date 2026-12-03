@@ -3,6 +3,31 @@
 中文 | [English](RELEASE_NOTES.en.md)
 
 
+## 1.1.0 - 2026-12-03
+
+安全加固与核心稳定性次版本，包含 4 项 P0 安全漏洞修复、16 项 P1 核心缺陷修复、审计正则 ReDoS 修复及治理/文档对齐。
+
+### 重要安全加固
+
+- **OAuth 2.1 DCR 默认关闭与权限隔离**：新增 `auth.oauth.allowDynamicRegistration`（默认 `false`），默认关闭公开 `POST /register`；即使显式开启也仅签发无 `client_secret` 的公开 PKCE 客户端并强制非空 `redirect_uris`。`/token` 的 `client_credentials` 仅允许本机 `oauth create-client` 创建的机密客户端。
+- **OAuth 授权确认页操作员认证与 XSS 消除**：`/authorize/consent` 强制校验服务端本机终端输出的一次性随机确认码（或可选 `auth.oauth.consentSecret`）及 CSRF token，3 次错误即销毁，仅接受 POST body 提交，错误响应改为纯文本并附加 `CSP`/`X-Frame-Options: DENY`。
+- **Shell 环境变量守卫与沙箱隔离**：`shell_start` 拦截 `LD_*`、`DYLD_*`、`DOCKER_*`、`PODMAN_*`、`PATH`、`BASH_ENV`、`NODE_OPTIONS` 等高危变量；容器沙箱隔离宿主机 `docker`/`podman` CLI 环境，改用 `0600` 临时 `--env-file` 传入容器变量，默认启用 `--cap-drop ALL` 与 `--security-opt no-new-privileges`。
+- **Ripgrep 选项注入防护**：`search_start` 统一以 `--` 隔断模式/路径并通过 `--glob=` 绑定与校验参数。
+
+### 关键缺陷修复与性能加固
+
+- **HTTP 传输与 Host 校验**：新增 `http.allowedHosts`，自动放行 `[::1]`、绑定地址与 Quick Tunnel 域名；移除 SDK 默认 100 KiB JSON 限制覆盖，使 10 MiB 请求体真正生效。
+- **文件系统与文本编辑**：修复 `root://<name>/<path>` 解析、多字节 UTF-8 / BOM 分页与 `maxBytes` 钳制、CRLF 多行编辑与 `$&`/`$$` 替换误展开、`fs_copy`/`fs_move` 同路径/父子目录防自删、文件覆盖保留权限及无目标时拒绝 `expectedSha256`。
+- **搜索、Shell 与审计**：修复 `search_start(type: "files")` 返回 0 条结果、串行写入队列与分页截断；修复 `ShellManager` 大输出分页、`spawn` 失败配额泄漏及后台 `hardTimeoutMs`；修复 Cloudflare Access 无尾斜杠 `iss` 兼容、Windows `.cmd`/`.bat` 元字符转义、`config validate` 完整干跑校验及 `AuditLogger` 长文本 ReDoS。
+- **治理与工程质量**：新增唯一作者校验 `check:author`、`AGENTS.md` 与 `docs/AGENT_CONTEXT.md`，并修复 `test/shellManager.test.ts` 测试孤儿进程泄漏。
+
+### 升级与迁移说明
+
+- **Gemini 网页版 Cloud MCP（`client_credentials`）**：无需修改配置，重启服务即可平滑升级。
+- **浏览器 OAuth 授权码流程**：如依赖公开动态注册，需显式设置 `auth.oauth.allowDynamicRegistration: true`；批准授权时需输入本机服务端终端打印的一次性确认码，或配置 `auth.oauth.consentSecret`。
+- **非 OAuth 模式的 Named Tunnel / 反向代理**：请在配置中补充 `http.allowedHosts: ["mcp.example.com"]`。
+- **本机已运行的服务**：构建后请重启 `local-computer-mcp` 进程使新版本生效。
+
 ## 1.0.0 - 2026-12-03
 
 第一个稳定版。相对 0.2.0 的变化：

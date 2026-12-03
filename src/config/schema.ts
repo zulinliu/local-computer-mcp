@@ -54,7 +54,7 @@ export const configSchema = z.object({
   server: z
     .object({
       name: z.string().min(1).default("local-computer-mcp"),
-      version: z.string().regex(/^\d+\.\d+\.\d+.*$/).default("1.0.0")
+      version: z.string().regex(/^\d+\.\d+\.\d+.*$/).default("1.1.0")
     })
     .prefault({}),
   roots: z.array(rootSchema).min(1, "at least one allowed root is required").superRefine((roots, context) => {

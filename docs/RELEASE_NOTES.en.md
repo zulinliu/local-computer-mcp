@@ -2,6 +2,31 @@
 
 [中文](RELEASE_NOTES.md) | English
 
+## 1.1.0 - 2026-12-03
+
+Security hardening and core reliability minor release covering 4 P0 security fixes, 16 P1 bug fixes, an audit regex ReDoS fix, and governance/documentation alignment.
+
+### Security Highlights
+
+- **OAuth 2.1 DCR disabled by default & grant isolation**: Added `auth.oauth.allowDynamicRegistration` (default `false`), blocking public `POST /register` unless explicitly enabled. Even when enabled, DCR requires non-empty `redirect_uris` and only issues public PKCE clients without `client_secret`. `client_credentials` on `/token` is restricted to locally provisioned `oauth create-client` confidential clients.
+- **Operator-authenticated OAuth consent & XSS elimination**: `/authorize/consent` now requires a one-time approval code printed to the local server terminal (or optional `auth.oauth.consentSecret`), validates CSRF tokens with a 3-attempt lockout, accepts POST bodies only, returns plain-text errors, and sets `CSP`/`X-Frame-Options: DENY`.
+- **Shell env guard & sandbox isolation**: `shell_start` blocks dangerous host/runtime variables (`LD_*`, `DYLD_*`, `DOCKER_*`, `PODMAN_*`, `PATH`, `BASH_ENV`, `NODE_OPTIONS`, etc.). Container sandboxes isolate the host `docker`/`podman` CLI environment, pass caller variables via a `0600` temporary `--env-file`, and enable `--cap-drop ALL` plus `--security-opt no-new-privileges` by default.
+- **Ripgrep option-injection hardening**: `search_start` separates patterns/paths with `--` and binds/validates globs via `--glob=`.
+
+### Key Bug Fixes & Reliability
+
+- **HTTP transport & host validation**: Added `http.allowedHosts`, auto-allowed `[::1]`, explicit bind hosts, and Quick Tunnel hostnames, and replaced the SDK's 100 KiB JSON parser so the 10 MiB body limit takes effect.
+- **Filesystem & text editing**: Fixed `root://<name>/<path>` parsing, multi-byte UTF-8/BOM pagination and `maxBytes` clamping, CRLF multiline edits and `$&`/`$$` replacement expansion, `fs_copy`/`fs_move` self/parent-child protection, file mode preservation on overwrite, and `expectedSha256` rejection for missing files.
+- **Search, shell & audit**: Fixed `search_start(type: "files")` returning zero results, serialized spool writes and pagination; fixed `ShellManager` large-output pagination, quota leaks on `spawn` errors, and `hardTimeoutMs` for background sessions; fixed Cloudflare Access issuer without trailing slash, Windows `.cmd`/`.bat` metacharacter quoting, full dry-run `config validate`, and `AuditLogger` ReDoS.
+- **Governance & quality**: Added sole-author `check:author`, `AGENTS.md`, and `docs/AGENT_CONTEXT.md`, and eliminated orphan background shell process leaks in `test/shellManager.test.ts`.
+
+### Upgrade & Migration Notes
+
+- **Gemini web Cloud MCP (`client_credentials`)**: No configuration changes required; rebuild and restart the server.
+- **Browser OAuth authorization-code flow**: If you rely on public DCR, explicitly set `auth.oauth.allowDynamicRegistration: true`. Consent approval now requires entering the one-time code printed in the local server terminal or configuring `auth.oauth.consentSecret`.
+- **Non-OAuth Named Tunnel / reverse proxy**: Add your public hostname(s) to `http.allowedHosts` (for example `["mcp.example.com"]`).
+- **Running instances**: Rebuild (`npm run build`) and restart the local `local-computer-mcp` process to pick up `1.1.0`.
+
 ## 1.0.0 - 2026-12-03
 
 The first stable release. Changes since 0.2.0:
