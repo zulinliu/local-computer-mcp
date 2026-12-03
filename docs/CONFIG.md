@@ -38,6 +38,7 @@
 - 至少需要一个 root。
 - `mode: "ro"` 会拒绝具有修改效果的文件工具。
 - 修改配置后必须重启。
+- 通过 Named Tunnel 或反向代理暴露非 OAuth HTTP 服务时，可在 `http.allowedHosts` 中配置允许的 `Host` 主机名（例如 `["mcp.example.com"]`）；回环地址（`127.0.0.1`、`localhost`、`[::1]`）、OAuth `issuerUrl` 主机名和 Quick Tunnel 域名会自动放行。
 
 ## 完整默认值
 
@@ -48,6 +49,9 @@
     "version": "1.0.0"
   },
   "roots": [],
+  "http": {
+    "allowedHosts": []
+  },
   "fs": {
     "readResponseLimitBytes": 1048576,
     "readMaxFileSizeBytes": 104857600,
@@ -223,6 +227,8 @@ Bearer subjects 可以内联定义，也可以从单独的 JSON token 文件加�
 | `accessTokenTtlSeconds` | 否 | access_token 有效期，默认 3600 秒 |
 | `refreshTokenTtlSeconds` | 否 | refresh_token 有效期，默认 604800 秒 |
 | `allowedRedirectUris` | 是 | OAuth 客户端回调地址白名单，DCR 注册时校验 |
+| `allowDynamicRegistration` | 否 | 是否开放 `POST /register` 动态客户端注册，默认 `false`；即使开启也只签发无 `client_secret` 的公开 PKCE 客户端，不可用于 `client_credentials` |
+| `consentSecret` | 否 | 可选的本机操作员审批密钥（至少 16 字符）；未配置时，每次 `/authorize` 会在本机服务端终端输出一次性随机确认码 |
 | `defaultScopes` | 否 | OAuth 客户端默认授予的 ToolScope 列表 |
 | `defaultRoots` | 否 | OAuth 客户端默认可访问的 root names |
 | `clientStoreFile` | 否 | DCR 注册客户端持久化文件路径，默认 `./oauth-clients.json` |
@@ -240,7 +246,8 @@ Gemini 的 `client_credentials` 响应只返回 access_token，不返回 refresh
 - Rate limits 是按 subject 和 tool 作为键的固定窗口；`toolOverrides` 可以收紧或放宽单个工具的限制。
 - `commandPolicy` 在会话启动时对 shell `command` 或空格连接的 `argv` 应用 JavaScript regular expressions；`allowPatterns` 非空时会成为 allowlist。它不解析之后通过 `shell_write` 写入的 stdin，因此 interactive shells 会绕过命令审查。
 - `commandApproval.enabled` 要求每次 `shell_start` 调用都匹配本地 approval record。`approvals.json` 条目包含 `subjectId`、SHA-256 `commandDigest` 和 `approvedAt`。digest 绑定 command text 或 argv 边界、cwd 和 env；argv 不会与拆分方式不同的 command string 混淆。记录在 `maxAgeMs` 后过期。这是 local-operator 控制，不会使 `shell_write` stdin 变得安全。
-- `sandbox.enabled` 使用 Docker 或 Podman 包装 `shell_start`，把 subject 可见的 roots 挂载到原始绝对路径，并保留 `ro`/`rw` root modes。Network 默认为 `none`；选择 `default` 会刻意移除网络隔离。Search 和直接 filesystem tools 仍在容器外运行。请单独安装 `docker` 或 `podman`，并选择包含已配置 shell 的 image。`extraArgs` 属于可信本地配置；除非明确接受风险，否则避免 `--privileged`。
+- `shell_start` 的 `env` 会校验变量名并拦截高危宿主/运行时变量（如 `LD_*`、`DYLD_*`、`PATH`、`BASH_ENV`、`NODE_OPTIONS`、`DOCKER_*`、`PODMAN_*` 等）。
+- `sandbox.enabled` 使用 Docker 或 Podman 包装 `shell_start`，默认附加 `--cap-drop ALL` 与 `--security-opt no-new-privileges`，把 subject 可见的 roots 挂载到原始绝对路径并保留 `ro`/`rw` 模式；调用方传入的安全 `env` 通过 `0600` 临时 `--env-file` 传入容器，绝不混入宿主机 `docker`/`podman` 进程环境。Network 默认为 `none`；选择 `default` 会刻意移除网络隔离。Search 和直接 filesystem tools 仍在容器外运行。请单独安装 `docker` 或 `podman`，并选择包含已配置 shell 的 image。`extraArgs` 属于可信本地配置；除非明确接受风险，否则避免 `--privileged`。
 - 认证后的 HTTP sessions 绑定到一个 subject；另一个 subject 复用该 MCP session 会被拒绝。
 
 ## English
@@ -279,6 +286,7 @@ Override with `--config <path>`.
 - At least one root is required.
 - `mode: "ro"` rejects mutating file tools.
 - Config changes require restart.
+- When exposing a non-OAuth HTTP server behind a Named Tunnel or reverse proxy, list permitted `Host` hostnames in `http.allowedHosts` (for example `["mcp.example.com"]`); loopback hosts (`127.0.0.1`, `localhost`, `[::1]`), the OAuth `issuerUrl` hostname, and Quick Tunnel hostnames are allowed automatically.
 
 ## Full defaults
 
@@ -289,6 +297,9 @@ Override with `--config <path>`.
     "version": "1.0.0"
   },
   "roots": [],
+  "http": {
+    "allowedHosts": []
+  },
   "fs": {
     "readResponseLimitBytes": 1048576,
     "readMaxFileSizeBytes": 104857600,
@@ -464,6 +475,8 @@ Static bearer token files, subject configuration, and the OAuth token store are 
 | `accessTokenTtlSeconds` | No | access_token lifetime, default 3600 seconds |
 | `refreshTokenTtlSeconds` | No | refresh_token lifetime, default 604800 seconds |
 | `allowedRedirectUris` | Yes | OAuth client callback URI whitelist, validated during DCR registration |
+| `allowDynamicRegistration` | No | Enable public `POST /register` dynamic client registration, default `false`; even when enabled, DCR only issues public PKCE clients without `client_secret` and cannot use `client_credentials` |
+| `consentSecret` | No | Optional local-operator consent secret (at least 16 chars); if unset, each `/authorize` prints a one-time approval code to the local server terminal |
 | `defaultScopes` | No | Default ToolScope list granted to OAuth clients |
 | `defaultRoots` | No | Default accessible root names for OAuth clients |
 | `clientStoreFile` | No | DCR client persistence file path, default `./oauth-clients.json` |
@@ -481,5 +494,6 @@ The parent directory of `clientStoreFile` and `tokenStoreFile` must exist. Files
 - Rate limits are fixed windows keyed by subject and tool; `toolOverrides` can tighten or loosen an individual tool.
 - `commandPolicy` applies JavaScript regular expressions to shell `command`, or space-joined `argv`, at session start; `allowPatterns` becomes an allowlist when nonempty. It does not parse later `shell_write` stdin, so interactive shells bypass command review.
 - `commandApproval.enabled` requires every `shell_start` invocation to match a local approval record. `approvals.json` entries contain `subjectId`, the SHA-256 `commandDigest`, and `approvedAt`. The digest binds command text or argv boundaries, cwd, and env; argv never collides with a differently split command string. Records expire after `maxAgeMs`. This is a local-operator control and does not make `shell_write` stdin safe.
-- `sandbox.enabled` wraps `shell_start` in Docker or Podman with subject-visible roots mounted at their original absolute paths while preserving `ro`/`rw` root modes. Network defaults to `none`; selecting `default` intentionally removes network isolation. Search and direct filesystem tools remain outside the container. Install `docker` or `podman` separately and choose an image containing the configured shell. `extraArgs` is trusted local configuration; avoid `--privileged` unless explicitly accepted.
+- `shell_start` validates `env` names and rejects dangerous host/runtime variables (such as `LD_*`, `DYLD_*`, `PATH`, `BASH_ENV`, `NODE_OPTIONS`, `DOCKER_*`, and `PODMAN_*`).
+- `sandbox.enabled` wraps `shell_start` in Docker or Podman with `--cap-drop ALL` and `--security-opt no-new-privileges`, mounting subject-visible roots at their original absolute paths while preserving `ro`/`rw` modes; caller-supplied safe `env` values are passed to the container via a `0600` temporary `--env-file` and are never injected into the host `docker`/`podman` CLI environment. Network defaults to `none`; selecting `default` intentionally removes network isolation. Search and direct filesystem tools remain outside the container. Install `docker` or `podman` separately and choose an image containing the configured shell. `extraArgs` is trusted local configuration; avoid `--privileged` unless explicitly accepted.
 - Authenticated HTTP sessions are bound to one subject; reusing that MCP session with another subject is rejected.

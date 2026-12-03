@@ -303,7 +303,7 @@ Gemini web 客户端的 "Cloud MCP" 功能要求 OAuth 2.1 客户端凭证（Cli
 1. `auth.mode` 设为 `"oauth"` 且 `auth.oauth.issuerUrl` 指向公网 HTTPS URL（Cloudflare Tunnel 域名）。
 2. Server 通过 Cloudflare Tunnel 发布到该域名。
 3. Express 设置 `trust proxy`（代码中已处理）。
-4. OAuth 元数据、DCR、token 端点全部通过 tunnel 可达。
+4. OAuth 元数据与 token 端点通过 tunnel 可达（默认关闭公开 DCR `allowDynamicRegistration: false`，Gemini 使用本机 `oauth create-client` 签发的凭证；如需浏览器授权码流程，需在授权确认页输入本机服务端终端输出的一次性确认码或 `consentSecret`）。
 
 ### 步骤 1：生成 OAuth 客户端凭证
 
@@ -316,7 +316,7 @@ node dist/cli.js oauth create-client --name "Gemini MCP"
 {
   "client_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
   "client_secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-  "token_endpoint": "https://your-domain.com/token",
+  "token_endpoint": "https://mcp.example.com/token",
   "grant_type": "client_credentials"
 }
 ```
@@ -327,7 +327,7 @@ node dist/cli.js oauth create-client --name "Gemini MCP"
 
 | 字段 | 填写内容 |
 |------|----------|
-| Server URL | `https://your-domain.com/mcp` |
+| Server URL | `https://mcp.example.com/mcp` |
 | OAuth 客户端 ID | 步骤 1 输出的 `client_id` |
 | OAuth 客户端密钥 | 步骤 1 输出的 `client_secret` |
 
@@ -364,7 +364,7 @@ The Gemini web client's "Cloud MCP" feature requires OAuth 2.1 client credential
 1. `auth.mode` set to `"oauth"` with `auth.oauth.issuerUrl` pointing to a public HTTPS URL (Cloudflare Tunnel domain).
 2. Server published through Cloudflare Tunnel to that domain.
 3. Express `trust proxy` set (already handled in code).
-4. OAuth metadata, DCR, and token endpoints all reachable through the tunnel.
+4. OAuth metadata and token endpoints are reachable through the tunnel (public DCR `allowDynamicRegistration` defaults to `false`; Gemini uses credentials minted locally via `oauth create-client`, while browser authorization-code consent requires the one-time approval code printed in the local server terminal or the configured `consentSecret`).
 
 ### Step 1: Generate OAuth client credentials
 
@@ -376,7 +376,7 @@ node dist/cli.js oauth create-client --name "Gemini MCP"
 
 | Field | Value |
 |-------|-------|
-| Server URL | `https://your-domain.com/mcp` |
+| Server URL | `https://mcp.example.com/mcp` |
 | OAuth Client ID | `client_id` from Step 1 |
 | OAuth Client Secret | `client_secret` from Step 1 |
 

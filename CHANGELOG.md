@@ -13,6 +13,26 @@
 - `check:author` 在发布检查和 CI 中强制校验 Git 作者、committer、tagger、package author 和共享作者署名。
 - `AGENTS.md` 和 `docs/AGENT_CONTEXT.md` 提供 Agent 工作入口、当前事实、决策记录和迭代脉络。
 
+### 安全
+
+- OAuth 2.1 动态客户端注册（`/register`）默认关闭（`auth.oauth.allowDynamicRegistration: false`）；即便显式开启也仅签发无 `client_secret` 的公开 PKCE 客户端并强制非空 `redirect_uris`，`/token` 的 `client_credentials` 仅允许本机 `oauth create-client` 创建的机密客户端。
+- OAuth `/authorize/consent` 强制本机操作员认证（服务端终端一次性随机确认码或 `auth.oauth.consentSecret`）及 CSRF 校验、3 次失败销毁，仅接受 POST body 提交，错误响应改为纯文本并附加 `CSP`/`X-Frame-Options: DENY` 消除反射型 XSS。
+- `shell_start` 新增高危环境变量拦截（`LD_*`、`DYLD_*`、`PATH`、`BASH_ENV`、`NODE_OPTIONS`、`DOCKER_*`、`PODMAN_*` 等）；容器沙箱隔离宿主机 `docker`/`podman` 进程环境，使用 `0600` 临时 `--env-file` 传入容器变量，并默认启用 `--cap-drop ALL` 与 `--security-opt no-new-privileges`。
+- `search_start` 在 ripgrep 参数中使用 `--` 分隔模式与目标路径，并通过 `--glob=` 绑定与校验 glob，杜绝 `--pre=` 等命令行选项注入。
+
+### 修复
+
+- 修复 HTTP Host 校验与请求体限制：新增 `http.allowedHosts` 配置，自动放行 `[::1]`、绑定地址与 Quick Tunnel 域名；移除 `createMcpExpressApp` 默认 100 KiB 限制覆盖，使 10 MiB JSON 请求体真正生效。
+- 修复 `root://<name>/<path>` 路径引用解析并延后字符校验，避免 Windows 下将 root 引用误判为 NTFS ADS。
+- 修复 `fs_read_text` 在多字节 UTF-8 边界截断报错与 BOM 文件分页游标错位，并将 `maxBytes` 钳制在 `fs.readResponseLimitBytes`（且要求为正整数）。
+- 修复 `fs_edit_blocks` 在 CRLF 文件中的多行匹配失败与 `$&`/`$$` 替换字符误展开，补齐编辑后体积校验与超长 diff 真实截断。
+- 修复 `fs_copy`/`fs_move` 在同路径或父子目录场景下误删源数据的问题，并修复 `fs_move` 覆盖已有目录；`fs_write_file`/`fs_edit_blocks` 覆盖已有文件时保留原权限，且拒绝目标不存在时传入 `expectedSha256`。
+- 修复 `search_start(type: "files")` 返回 0 条结果的问题；为 `SearchManager` 引入串行写入队列、落实 `maxResults` 上限、修复跨块分页截断与游标校验。
+- 修复 `ShellManager` 输出分页在超过单次上限时截断 JSONL 导致的解析崩溃（接入 `outputCallLimitBytes`）、`spawn` 失败泄漏并发配额及后台会话绕过 `hardTimeoutMs` 的问题。
+- 修复 Cloudflare Access JWT 校验对无尾斜杠 `iss` 的兼容性，并加固 Windows `.cmd`/`.bat` `argv` 参数转义以防止 `cmd.exe` 元字符注入。
+- 修复 `config validate` 跳过路径、OAuth 与安全策略校验的问题，并在干跑校验时避免创建 `state/` 和 `logs/` 目录。
+- 修复 `test/shellManager.test.ts` 中 sandbox 竞态用例未终止真实后台子进程导致宿主机孤儿进程残留的问题。
+
 ### 变更
 
 - 关闭 Dependabot；依赖更新由 zulinliu 手工验证、修改并提交。
