@@ -43,7 +43,23 @@ export function containsPath(parent: string, child: string): boolean {
 }
 
 export function splitRootReference(input: string): { rootName: string | null; rest: string } {
+  const rootSchemeMatch = /^root:\/\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/(.*))?$/.exec(input);
+  if (rootSchemeMatch) {
+    return {
+      rootName: rootSchemeMatch[1] ?? null,
+      rest: rootSchemeMatch[2] ?? ""
+    };
+  }
   const withoutScheme = input.replace(/^local-computer:\/\//, "");
+  if (input.startsWith("local-computer://")) {
+    const schemePathMatch = /^([A-Za-z0-9][A-Za-z0-9._-]*)(?::)?(?:\/(.*))?$/.exec(withoutScheme);
+    if (schemePathMatch) {
+      return {
+        rootName: schemePathMatch[1] ?? null,
+        rest: schemePathMatch[2] ?? ""
+      };
+    }
+  }
   if (isWindows() && /^[A-Za-z]:[\\/]/.test(withoutScheme)) return { rootName: null, rest: withoutScheme };
   const match = /^([A-Za-z0-9][A-Za-z0-9._-]*):(?:\/([^/].*)?)?$/.exec(withoutScheme);
   if (match) {

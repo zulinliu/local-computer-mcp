@@ -52,4 +52,26 @@ describe("path guard", () => {
     await expect(resolveAccessPath(config, link)).rejects.toThrow(/outside allowed root|outside root/);
     await rm(directory, { recursive: true, force: true });
   });
+
+  it("resolves root://name and root://name/path references and blocks traversal", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-rootref-"));
+    try {
+      const workspace = path.join(directory, "workspace");
+      await mkdir(workspace, { recursive: true });
+      await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
+        roots: [{ name: "work", path: workspace, mode: "rw" }]
+      }));
+      const config = await loadConfig(path.join(directory, "config.jsonc"));
+      const resolvedRoot = await realpath(workspace);
+      const rootOnly = await resolveAccessPath(config, "root://work");
+      expect(rootOnly.realPath).toBe(resolvedRoot);
+      const nested = await resolveAccessPath(config, "root://work/sub/file.txt");
+      expect(nested.realPath).toBe(path.join(resolvedRoot, "sub", "file.txt"));
+      const colonForm = await resolveAccessPath(config, "work:/sub/file.txt");
+      expect(colonForm.realPath).toBe(path.join(resolvedRoot, "sub", "file.txt"));
+      await expect(resolveAccessPath(config, "root://work/../../escape.txt")).rejects.toThrow(/outside allowed root/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

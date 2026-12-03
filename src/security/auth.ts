@@ -60,15 +60,15 @@ export function matchConfiguredBearer(config: AppConfig, request: IncomingMessag
 function cloudflareIssuer(config: AppConfig): string {
   const value = config.auth.cloudflareAccess.issuer || (
     config.auth.cloudflareAccess.teamDomain
-      ? `https://${config.auth.cloudflareAccess.teamDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")}`
+      ? `https://${config.auth.cloudflareAccess.teamDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`
       : ""
   );
   if (!value) throw new AppError("CONFIG_INVALID", "Cloudflare Access requires teamDomain or issuer");
-  return value.endsWith("/") ? value : `${value}/`;
+  return value.replace(/\/+$/, "");
 }
 
 function jwksFor(config: AppConfig, issuer: string) {
-  const uri = config.auth.cloudflareAccess.jwksUri || `${issuer}cdn-cgi/access/certs`;
+  const uri = config.auth.cloudflareAccess.jwksUri || new URL("/cdn-cgi/access/certs", `${issuer}/`).href;
   const cached = jwksCache.get(uri);
   if (cached) return cached;
   const jwks = createRemoteJWKSet(new URL(uri));
@@ -89,7 +89,7 @@ async function authenticateCloudflareAccess(config: AppConfig, request: Incoming
   const issuer = cloudflareIssuer(config);
   const audience = config.auth.cloudflareAccess.audience;
   if (!audience) throw new AppError("CONFIG_INVALID", "Cloudflare Access audience is required");
-  const verifyOptions: JWTVerifyOptions = { issuer, audience };
+  const verifyOptions: JWTVerifyOptions = { issuer: [issuer, `${issuer}/`], audience };
   let payload: Record<string, unknown>;
   try {
     const result = await jwtVerify(token, jwksFor(config, issuer), verifyOptions);

@@ -34,9 +34,12 @@ export function advanceToCharacterBoundary(buffer: Buffer, offset: number): numb
 }
 
 export function retreatToCharacterBoundary(buffer: Buffer, offset: number): number {
-  let end = Math.max(0, Math.min(offset, buffer.length));
-  while (end > 0 && isUtf8Continuation(buffer[end - 1])) end -= 1;
-  return end;
+  const clamped = Math.max(0, Math.min(offset, buffer.length));
+  if (clamped === 0 || clamped === buffer.length) return clamped;
+  if (!isUtf8Continuation(buffer[clamped])) return clamped;
+  let start = clamped - 1;
+  while (start > 0 && isUtf8Continuation(buffer[start])) start -= 1;
+  return start;
 }
 
 export async function readUtf8File(target: string): Promise<TextFile> {
@@ -75,7 +78,10 @@ export function applyBlockEdits(original: string, operations: EditOperation[]): 
   let replacements = 0;
 
   for (const [index, operation] of operations.entries()) {
-    const oldText = normalizeLineEndings(operation.oldText);
+    const oldText = normalizeLineEndings(operation.oldText).replace(/\n/g, lineEnding);
+    if (oldText.length === 0) {
+      throw new AppError("PATH_INVALID", `Edit ${index + 1}: oldText cannot be empty`);
+    }
     const newText = normalizeLineEndings(operation.newText).replace(/\n/g, lineEnding);
     const matches = content.split(oldText).length - 1;
     if (matches === 0) {
@@ -84,7 +90,7 @@ export function applyBlockEdits(original: string, operations: EditOperation[]): 
     if (matches > 1) {
       throw new AppError("EDIT_AMBIGUOUS_MATCH", `Edit ${index + 1}: oldText matched ${matches} locations; add more surrounding context`);
     }
-    content = content.replace(oldText, newText);
+    content = content.replace(oldText, () => newText);
     replacements += 1;
   }
 

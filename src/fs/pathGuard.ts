@@ -76,8 +76,11 @@ export async function resolveAccessPath(
   }
 
   const expanded = expandHome(input);
-  validatePathCharacters(expanded);
+  if (expanded.includes("\0")) {
+    throw new AppError("PATH_INVALID", "Path contains NUL");
+  }
   const reference = splitRootReference(expanded);
+  validatePathCharacters(reference.rootName ? reference.rest : expanded);
   let root: ResolvedRoot | null;
   let requestedPath: string;
 

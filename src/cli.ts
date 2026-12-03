@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import { AppError } from "./utils/errors.js";
 import { loadConfig, defaultConfigPath } from "./config/loader.js";
-import { parseConfig } from "./config/schema.js";
-import { readRawConfig } from "./config/loader.js";
+import { validateSecurityConfig } from "./security/policy.js";
 import { runDoctor } from "./diagnostics/doctor.js";
 import { createManagers, runHttpServer, runStdioServer } from "./server.js";
 import { requireCloudflared, startQuickTunnel } from "./transport/tunnel.js";
@@ -131,9 +130,9 @@ async function main(): Promise<void> {
     const subcommand = process.argv[process.argv.indexOf("config") + 1];
     if (subcommand !== "validate") throw new AppError("CONFIG_INVALID", "config supports only validate");
     const configPath = pathForConfig(options);
-    const raw = readRawConfig(configPath);
-    const parsed = parseConfig(raw);
-    process.stdout.write(JSON.stringify({ ok: true, configPath, server: parsed.server, rootCount: parsed.roots.length }, null, 2));
+    const validated = await loadConfig(configPath, { createDirs: false });
+    validateSecurityConfig(validated);
+    process.stdout.write(JSON.stringify({ ok: true, configPath, server: validated.server, rootCount: validated.roots.length }, null, 2));
     process.stdout.write("\n");
     return;
   }
@@ -216,6 +215,9 @@ async function main(): Promise<void> {
     }
     const httpServer = await httpPromise;
     const tunnel = await startQuickTunnel(port);
+    if (tunnel.url) {
+      httpServer.addAllowedHost(new URL(tunnel.url).hostname);
+    }
     const tunnelChild = tunnel.child;
     void httpServer.closed.then(() => tunnelChild.kill("SIGTERM")).catch(() => {});
     process.stderr.write(`Remote insecure MCP URL: ${tunnel.url}\n`);

@@ -38,7 +38,7 @@ export function readRawConfig(configPath: string): unknown {
   return value;
 }
 
-export async function loadConfig(configPathInput?: string): Promise<AppConfig> {
+export async function loadConfig(configPathInput?: string, options?: { createDirs?: boolean }): Promise<AppConfig> {
   const configPath = path.resolve(expandHome(configPathInput || defaultConfigPath()));
   const raw = readRawConfig(configPath);
   const fileConfig = configSchema.parse(raw);
@@ -50,10 +50,12 @@ export async function loadConfig(configPathInput?: string): Promise<AppConfig> {
   const fileConfigWithTokens = await loadSubjectTokens(fileConfig, configDir);
   const stateDir = path.join(configDir, "state");
   const logDir = path.join(configDir, "logs");
-  mkdirSync(stateDir, { recursive: true });
-  mkdirSync(logDir, { recursive: true });
-  mkdirSync(path.join(stateDir, "shell"), { recursive: true });
-  mkdirSync(path.join(stateDir, "search"), { recursive: true });
+  if (options?.createDirs !== false) {
+    mkdirSync(stateDir, { recursive: true });
+    mkdirSync(logDir, { recursive: true });
+    mkdirSync(path.join(stateDir, "shell"), { recursive: true });
+    mkdirSync(path.join(stateDir, "search"), { recursive: true });
+  }
 
   const seenNames = new Set<string>();
   const roots: ResolvedRoot[] = [];

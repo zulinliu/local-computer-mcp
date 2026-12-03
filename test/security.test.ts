@@ -263,7 +263,7 @@ describe("MCP HTTP security", () => {
     jwks.listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => jwks.once("listening", resolve));
     const jwksPort = (jwks.address() as import("node:net").AddressInfo).port;
-    const cloudflareIssuer = `http://127.0.0.1:${jwksPort}/`;
+    const cloudflareIssuer = `http://127.0.0.1:${jwksPort}`;
     const token = await new SignJWT({ email: "user@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "test-key" })
       .setIssuedAt()
@@ -280,7 +280,7 @@ describe("MCP HTTP security", () => {
         cloudflareAccess: {
           issuer: cloudflareIssuer,
           audience: "test-audience",
-          jwksUri: `${cloudflareIssuer}jwks.json`
+          jwksUri: `${cloudflareIssuer}/jwks.json`
         }
       }
     }));

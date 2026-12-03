@@ -316,10 +316,16 @@ export function registerFilesystemTools(server: McpServer, context: ServerContex
         const decoded = strictDecodeUtf8(buffer);
         const contentOffset = decoded.hasBom ? 3 : 0;
         const payload = decoded.hasBom ? buffer.subarray(3) : buffer;
-        const start = advanceToCharacterBoundary(payload, parseByteCursor(args.cursor, payload.length));
-        const requestedMax = args.maxBytes ?? context.config.fs.readResponseLimitBytes;
+        const rawCursor = parseByteCursor(args.cursor, buffer.length);
+        const payloadCursor = Math.max(0, rawCursor - contentOffset);
+        const start = advanceToCharacterBoundary(payload, payloadCursor);
+        const responseLimit = context.config.fs.readResponseLimitBytes;
+        const requestedMax = Math.min(args.maxBytes ?? responseLimit, responseLimit);
         const rawEnd = Math.min(payload.length, start + requestedMax);
-        const end = retreatToCharacterBoundary(payload, rawEnd);
+        let end = retreatToCharacterBoundary(payload, rawEnd);
+        if (end <= start && start < payload.length) {
+          end = advanceToCharacterBoundary(payload, start + 1);
+        }
         const text = new TextDecoder("utf-8", { fatal: true }).decode(payload.subarray(start, end));
         const nextCursor = end < payload.length ? String(end + contentOffset) : null;
         return success(
@@ -389,7 +395,10 @@ export function registerFilesystemTools(server: McpServer, context: ServerContex
         if (args.createDirectories) await fs.mkdir(parent, { recursive: true });
         else await fs.access(parent);
         await requireDirectory(parent);
+        let existingMode: number | undefined;
         if (access.exists) {
+          const existingStat = await fs.stat(access.realPath);
+          existingMode = existingStat.mode & 0o777;
           const existing = await fs.readFile(access.realPath);
           const currentHash = (await import("node:crypto")).createHash("sha256").update(existing).digest("hex");
           if (args.expectedSha256 && currentHash !== args.expectedSha256.toLowerCase()) {
@@ -398,12 +407,19 @@ export function registerFilesystemTools(server: McpServer, context: ServerContex
               actual: currentHash
             });
           }
+        } else if (args.expectedSha256) {
+          throw new AppError("OPERATION_FAILED", "expectedSha256 was provided but target file does not exist", {
+            expected: args.expectedSha256
+          });
         }
         const temporary = path.join(parent, `.${path.basename(access.realPath)}.${randomUUID()}.tmp`);
         const payload = Buffer.from(args.content, "utf8");
-        const handle = await fs.open(temporary, "wx", 0o600);
+        const handle = await fs.open(temporary, "wx", existingMode ?? 0o666);
         try {
           await handle.writeFile(payload);
+          if (existingMode !== undefined && process.platform !== "win32") {
+            await handle.chmod(existingMode);
+          }
           await handle.sync();
         } finally {
           await handle.close();
@@ -497,13 +513,20 @@ export function registerFilesystemTools(server: McpServer, context: ServerContex
         const decoded = strictDecodeUtf8(currentBuffer);
         const hasBom = decoded.hasBom;
         const edited = applyBlockEdits(decoded.content, args.edits);
+        const payload = Buffer.concat([Buffer.from(hasBom ? [0xef, 0xbb, 0xbf] : []), Buffer.from(edited.content, "utf8")]);
+        if (payload.length > context.config.fs.writeRequestLimitBytes) {
+          throw new AppError("WRITE_TOO_LARGE", "Edited content exceeds fs.writeRequestLimitBytes");
+        }
         if (!args.dryRun) {
+          const existingMode = info.mode & 0o777;
           const parent = path.dirname(access.realPath);
-          const payload = Buffer.concat([Buffer.from(hasBom ? [0xef, 0xbb, 0xbf] : []), Buffer.from(edited.content, "utf8")]);
           const temporary = path.join(parent, `.${path.basename(access.realPath)}.${randomUUID()}.tmp`);
-          const handle = await fs.open(temporary, "wx", 0o600);
+          const handle = await fs.open(temporary, "wx", existingMode);
           try {
             await handle.writeFile(payload);
+            if (process.platform !== "win32") {
+              await handle.chmod(existingMode);
+            }
             await handle.sync();
           } finally {
             await handle.close();
@@ -515,13 +538,15 @@ export function registerFilesystemTools(server: McpServer, context: ServerContex
             throw error;
           }
         }
+        const diffTruncated = edited.diff.length > 100_000;
+        const displayDiff = diffTruncated ? `${edited.diff.slice(0, 100_000)}\n... [diff truncated]` : edited.diff;
         return success({
           path: access.requestedPath,
           realPath: access.realPath,
           replacements: edited.replacements,
-          diff: edited.diff,
+          diff: displayDiff,
           dryRun: args.dryRun ?? false
-        }, { warnings: edited.diff.length > 100_000 ? ["Diff was truncated for display"] : [] });
+        }, { truncated: diffTruncated, warnings: diffTruncated ? ["Diff was truncated for display"] : [] });
       })
   );
 
@@ -541,10 +566,24 @@ export function registerFilesystemTools(server: McpServer, context: ServerContex
         const source = await resolveAccessPath(context.config, args.source, { mustExist: true });
         const target = await resolveAccessPath(context.config, args.target, { mode: "rw" });
         selectTargetRoot(context, source.realPath, target.realPath);
+        const sourceKey = pathKey(source.realPath);
+        const targetKey = pathKey(target.realPath);
+        if (sourceKey === targetKey) {
+          throw new AppError("PATH_INVALID", "Source and target cannot be the same path");
+        }
+        if (containsPath(sourceKey, targetKey)) {
+          throw new AppError("PATH_INVALID", "Cannot copy a directory into itself");
+        }
+        if (containsPath(targetKey, sourceKey)) {
+          throw new AppError("PATH_INVALID", "Cannot overwrite a parent directory with its own child");
+        }
         const targetExists = await fs.lstat(target.realPath).then(() => true).catch(() => false);
         if (targetExists && !args.overwrite) throw new AppError("PATH_EXISTS", `Target exists: ${target.realPath}`);
         await validateNoSymlinks(source.realPath);
-        await fs.rm(target.realPath, { recursive: true, force: true });
+        if (targetExists) {
+          await validateNoSymlinks(target.realPath);
+          await fs.rm(target.realPath, { recursive: true, force: true });
+        }
         const copied = await copyRecursive(source.realPath, target.realPath);
         return success({ source: source.realPath, target: target.realPath, ...copied });
       })
@@ -566,15 +605,36 @@ export function registerFilesystemTools(server: McpServer, context: ServerContex
         const source = await resolveAccessPath(context.config, args.source, { mode: "rw", mustExist: true });
         const target = await resolveAccessPath(context.config, args.target, { mode: "rw" });
         selectTargetRoot(context, source.realPath, target.realPath);
+        const sourceKey = pathKey(source.realPath);
+        const targetKey = pathKey(target.realPath);
+        if (sourceKey === targetKey) {
+          throw new AppError("PATH_INVALID", "Source and target cannot be the same path");
+        }
+        if (containsPath(sourceKey, targetKey)) {
+          throw new AppError("PATH_INVALID", "Cannot move a directory into itself");
+        }
+        if (containsPath(targetKey, sourceKey)) {
+          throw new AppError("PATH_INVALID", "Cannot overwrite a parent directory with its own child");
+        }
         const targetExists = await fs.lstat(target.realPath).then(() => true).catch(() => false);
         if (targetExists && !args.overwrite) throw new AppError("PATH_EXISTS", `Target exists: ${target.realPath}`);
         await validateNoSymlinks(source.realPath);
+        if (targetExists) {
+          await validateNoSymlinks(target.realPath);
+          const targetStat = await fs.lstat(target.realPath);
+          if (targetStat.isDirectory()) {
+            await fs.rm(target.realPath, { recursive: true, force: true });
+          }
+        }
         try {
           await fs.rename(source.realPath, target.realPath);
           return success({ source: source.realPath, target: target.realPath, method: "rename" });
         } catch (error) {
           const filesystemError = error as NodeJS.ErrnoException;
           if (filesystemError.code !== "EXDEV") throw error;
+        }
+        if (targetExists) {
+          await fs.rm(target.realPath, { recursive: true, force: true });
         }
         const copied = await copyRecursive(source.realPath, target.realPath);
         await fs.rm(source.realPath, { recursive: true, force: false });
