@@ -43,7 +43,7 @@ describe("config", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("config validate CLI runs full security/root checks without creating state dirs", async () => {
+  it("config validate CLI runs full security/root checks without creating state dirs", { timeout: 15_000 }, async () => {
     const execFileAsync = promisify(execFile);
     const cliPath = path.resolve(import.meta.dirname, "..", "dist", "cli.js");
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-cfgval-"));

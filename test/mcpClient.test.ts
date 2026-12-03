@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -45,6 +45,10 @@ describe("real MCP SDK clients", () => {
     await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
       roots: [{ name: "work", path: workspace, mode: "rw" }]
     }));
+  });
+
+  afterEach(async () => {
+    if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   it("uses a real stdio client for tools/list and fs_read_text", async () => {

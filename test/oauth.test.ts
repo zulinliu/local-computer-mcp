@@ -1,8 +1,8 @@
-import { mkdtemp, mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import pkceChallenge from "pkce-challenge";
 import { loadConfig } from "../src/config/loader.js";
 import { parseConfig } from "../src/config/schema.js";
@@ -30,8 +30,18 @@ function oauthConfiguration(
   };
 }
 
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 async function temporaryProject(): Promise<string> {
   const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-oauth-"));
+  tempDirs.push(directory);
   const workspace = path.join(directory, "workspace");
   await mkdir(workspace, { recursive: true });
   await writeFile(path.join(workspace, "hello.txt"), "oauth works", "utf8");

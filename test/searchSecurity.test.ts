@@ -1,10 +1,19 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/loader.js";
 import { buildRipgrepArgs, SearchManager, resolveRipgrep } from "../src/search/searchManager.js";
+
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
 
 describe("ripgrep argument injection hardening", () => {
   it("separates patterns and paths with -- and binds globs with --glob=", () => {
@@ -41,6 +50,7 @@ describe("ripgrep argument injection hardening", () => {
 
   it("treats option-like patterns literally without executing --pre commands", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-rg-sec-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace, { recursive: true });
     const sentinel = path.join(directory, "pwned.txt");
@@ -69,6 +79,7 @@ describe("ripgrep argument injection hardening", () => {
 
   it("returns files for type=files and respects maxResults and pagination", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-rg-files-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace, { recursive: true });
     for (let i = 0; i < 5; i += 1) {

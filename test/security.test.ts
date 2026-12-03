@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -100,6 +100,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await closeServer?.();
+  if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 describe("MCP HTTP security", () => {

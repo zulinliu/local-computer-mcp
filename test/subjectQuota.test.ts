@@ -1,15 +1,25 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/loader.js";
 import { SearchManager } from "../src/search/searchManager.js";
 import { resolveRipgrep, type SearchSession } from "../src/search/searchManager.js";
 import { ShellManager } from "../src/shell/shellManager.js";
 
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 describe("subject quotas", () => {
   it("limits active shell sessions per subject", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-quota-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
     const configPath = path.join(directory, "config.jsonc");
@@ -36,6 +46,7 @@ describe("subject quotas", () => {
 
   it("limits concurrent shell starts per subject", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-quota-race-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
     const configPath = path.join(directory, "config.jsonc");
@@ -59,6 +70,7 @@ describe("subject quotas", () => {
 
   it("reserves global shell limits concurrently", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-global-quota-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
     const configPath = path.join(directory, "config.jsonc");
@@ -84,6 +96,7 @@ describe("subject quotas", () => {
 
   it("releases search quotas when sessions complete", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-search-quota-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
     await writeFile(path.join(workspace, "sample.txt"), "subject quota marker\n");

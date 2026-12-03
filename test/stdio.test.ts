@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -46,8 +46,16 @@ beforeEach(async () => {
   });
 });
 
-afterEach(() => {
-  child?.kill("SIGTERM");
+afterEach(async () => {
+  if (child && child.exitCode === null) {
+    const target = child;
+    target.kill("SIGTERM");
+    await Promise.race([
+      new Promise<void>((resolve) => target.once("close", () => resolve())),
+      new Promise<void>((resolve) => setTimeout(resolve, 2000))
+    ]);
+  }
+  if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 describe("stdio MCP smoke", () => {

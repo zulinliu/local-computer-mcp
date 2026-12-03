@@ -1,16 +1,26 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/loader.js";
 import { assertSafeShellEnv } from "../src/shell/envGuard.js";
 import { buildShellSpawnSpec } from "../src/shell/shellSpawn.js";
 import { buildSandboxSpec, formatSandboxEnvFile } from "../src/shell/sandbox.js";
 import { ShellManager } from "../src/shell/shellManager.js";
 
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 describe("shell sandbox and environment hardening", () => {
   it("wraps shell spawn arguments with dropped capabilities and env-file isolation", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-sandbox-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
     const readOnlyWorkspace = path.join(directory, "read-only");
@@ -95,6 +105,7 @@ describe("shell sandbox and environment hardening", () => {
     }
 
     const directory = await mkdtemp(path.join(tmpdir(), "local-computer-mcp-env-"));
+    tempDirs.push(directory);
     const workspace = path.join(directory, "workspace");
     await mkdir(workspace);
     const configPath = path.join(directory, "config.jsonc");
