@@ -67,7 +67,6 @@
     "resultRetentionBytes": 52428800
   },
   "shell": {
-    "defaultFamily": "",
     "defaultExecutable": "",
     "callWaitTimeoutMs": 50000,
     "hardTimeoutMs": 900000,
@@ -206,7 +205,7 @@ Bearer subjects 可以内联定义，也可以从单独的 JSON token 文件加�
   "auth": {
     "mode": "oauth",
     "tokenFile": "/absolute/path/to/tokens.json",
-    "subjects": [{ "id": "cli", "token": "long-static-token-here", "roots": ["work"] }],
+    "subjects": [{ "id": "cli", "roots": ["work"] }],
     "oauth": {
       "issuerUrl": "https://mcp.example.com",
       "accessTokenTtlSeconds": 3600,
@@ -315,7 +314,6 @@ Override with `--config <path>`.
     "resultRetentionBytes": 52428800
   },
   "shell": {
-    "defaultFamily": "",
     "defaultExecutable": "",
     "callWaitTimeoutMs": 50000,
     "hardTimeoutMs": 900000,
@@ -454,7 +452,7 @@ Static bearer token files, subject configuration, and the OAuth token store are 
   "auth": {
     "mode": "oauth",
     "tokenFile": "/absolute/path/to/tokens.json",
-    "subjects": [{ "id": "cli", "token": "long-static-token-here", "roots": ["work"] }],
+    "subjects": [{ "id": "cli", "roots": ["work"] }],
     "oauth": {
       "issuerUrl": "https://mcp.example.com",
       "accessTokenTtlSeconds": 3600,

@@ -29,7 +29,7 @@ Please allow time for review before public disclosure or expiration of any agree
 - Grant each subject only required scopes and configured roots.
 - Prefer separate least-privilege OS/service accounts; the filesystem/search tools and non-sandbox shells run with the server OS identity.
 - Keep command policy and command approval narrow; `shell_write` stdin is not parsed by command policy.
-- Use the optional Docker/Podman sandbox when shell commands require additional isolation, and review its limitations in `docs/DESIGN.md`.
+- Use the optional Docker/Podman sandbox when shell commands require additional isolation, and review its limitations in [`docs/DESIGN.md`](docs/DESIGN.md).
 - Do not expose a home directory, credential store, or development environment through a public tunnel.
 
 ## Scope

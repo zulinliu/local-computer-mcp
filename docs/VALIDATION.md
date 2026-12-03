@@ -8,6 +8,21 @@
 
 ## 中文
 
+## 2026-12-03 Linux 安全加固与核心缺陷修复回归（Unreleased）
+
+### 环境
+
+- Product build：`main`（v1.0.0 后未发布变更）。
+- Host：Linux x86_64，Node.js v24.18.0。
+
+### 结果
+
+- `npm run release:check`（typecheck + check:author + build + test + `npm pack --dry-run`）通过。
+- `npm audit --omit=dev` 通过：0 vulnerabilities。
+- `npm test` 通过：18 个测试文件，61 个用例，0 失败。
+- 覆盖范围：stdio、回环 HTTP（含 `http.allowedHosts` 与 >100 KiB 请求体）、22 个冻结工具面、OAuth 2.1（默认关闭 DCR、公开 PKCE 限制、操作员确认码/CSRF/XSS 回归、`client_credentials`）、沙箱参数与环境变量拦截单元测试、ripgrep 选项注入与 `type: "files"` 搜索、UTF-8/BOM/CRLF 文件读写编辑、`root://` 路径解析、Cloudflare Access 无尾斜杠 `iss`、`config validate` 干跑校验及审计脱敏 ReDoS 回归。
+- 不包含真实 Docker/Podman 守护进程冒烟及 macOS/Windows 跨平台运行时回归。
+
 ## 2026-12-02 Linux 1.0.0 发布前门禁
 
 ### 环境
@@ -17,9 +32,9 @@
 
 ### 结果
 
-- `npm run release:check`（typecheck + build + test + `npm pack --dry-run`）通过。
+- `npm run release:check`（typecheck + check:author + build + test + `npm pack --dry-run`）通过。
 - `npm test` 通过：16 个测试文件，45 个用例，0 失败。
-- 覆盖范围与 0.1.0/0.2.0 的回归一致（stdio、回环 HTTP、工具面冻结清单、OAuth authorization code、`client_credentials`、沙箱冒烟）。
+- 覆盖范围：自动化单元测试与本地集成测试（stdio、回环 HTTP、工具面冻结清单、OAuth authorization code、`client_credentials` 与沙箱参数构建）；真实 Docker 守护进程冒烟单独记录于下文。
 
 本次 1.0.0 发布包含 OAuth `client_credentials`、Gemini 连接指南、品牌资产和版本对齐；不是仅文档变更。运行时变更由 OAuth/HTTP 测试覆盖。
 
@@ -126,6 +141,21 @@ Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
 
 ## English
 
+## 2026-12-03 Linux security hardening and core bugfix regression (Unreleased)
+
+### Environment
+
+- Product build: `main` (unreleased changes after v1.0.0).
+- Host: Linux x86_64, Node.js v24.18.0.
+
+### Result
+
+- `npm run release:check` (typecheck + check:author + build + test + `npm pack --dry-run`) passes.
+- `npm audit --omit=dev` passes: 0 vulnerabilities.
+- `npm test` passes: 18 test files, 61 tests, 0 failures.
+- Coverage: stdio, loopback HTTP (including `http.allowedHosts` and >100 KiB JSON bodies), frozen 22-tool surface, OAuth 2.1 (DCR disabled by default, public PKCE restriction, operator consent/CSRF/XSS regressions, `client_credentials`), sandbox spec & env-guard unit tests, ripgrep option-injection & `type: "files"` search, UTF-8/BOM/CRLF file read/edit, `root://` path resolution, Cloudflare Access issuer without trailing slash, `config validate` dry-run checks, and audit redaction ReDoS regression.
+- Does not include live Docker/Podman daemon smoke or macOS/Windows cross-platform runtime regression.
+
 ## 2026-12-02 Linux 1.0.0 pre-release gate
 
 ### Environment
@@ -135,9 +165,9 @@ Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
 
 ### Result
 
-- `npm run release:check` (typecheck + build + test + `npm pack --dry-run`) passes.
+- `npm run release:check` (typecheck + check:author + build + test + `npm pack --dry-run`) passes.
 - `npm test` passes: 16 test files, 45 tests, 0 failures.
-- Coverage matches the 0.1.0/0.2.0 regression suite (stdio, loopback HTTP, frozen tool surface, OAuth authorization code, `client_credentials`, sandbox smoke).
+- Coverage: automated unit and local integration tests (stdio, loopback HTTP, frozen tool surface, OAuth authorization code, `client_credentials`, and sandbox spec generation); live Docker daemon smoke is recorded separately below.
 
 This 1.0.0 release includes OAuth `client_credentials`, the Gemini setup guide, brand assets, and version alignment; it is not a docs-only release. Runtime changes are covered by OAuth/HTTP tests.
 

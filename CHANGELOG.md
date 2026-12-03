@@ -93,5 +93,4 @@
 - Doctor diagnostics 和带有凭证 redaction 的 audit logging。
 
 [1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0
-[0.2.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.1.0
+[0.2.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.2.0

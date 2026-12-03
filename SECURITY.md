@@ -2,7 +2,6 @@
 
 中文 | [English](SECURITY.en.md)
 
-
 ## 支持的版本
 
 1.0.0 和默认 `main` 分支受支持。报告回归前，请始终先更新到最新的 `main` 或 tagged release。
@@ -30,7 +29,7 @@
 - 只向每个 subject 授予必需的 scopes 和 configured roots。
 - 优先使用独立的最低权限 OS/service 账户；filesystem/search 工具和非沙箱 shell 以 server 的 OS 身份运行。
 - 保持 command policy 和 command approval 足够窄；`shell_write` 的 stdin 不会被 command policy 解析。
-- 当 shell 命令需要额外隔离时，使用可选 Docker/Podman 沙箱，并在 `docs/DESIGN.md` 中审查其限制。
+- 当 shell 命令需要额外隔离时，使用可选 Docker/Podman 沙箱，并在 [`docs/DESIGN.md`](docs/DESIGN.md) 中审查其限制。
 - 不要通过公开 tunnel 暴露 home directory、credential store 或开发环境。
 
 ## 范围

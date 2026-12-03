@@ -116,11 +116,11 @@ Schemas, defaults, scopes, quotas, approval, and sandbox options are documented 
 - Optional local approvals bind command/argv boundaries, cwd, environment, subject, and expiry.
 - Optional Docker/Podman sandboxing applies only to shell sessions; filesystem and search tools still run with the server OS identity.
 
-Tools run with the current operating-system user's permissions. Keep roots narrow, prefer read-only roots, avoid granting remote subjects `fs:write` or `shell:run` unless required, and never expose an unisolated home directory. See [`SECURITY.md`](SECURITY.md).
+Tools run with the current operating-system user's permissions. Keep roots narrow, prefer read-only roots, avoid granting remote subjects `fs:write` or `shell:run` unless required, and never expose an unisolated home directory. See [`SECURITY.en.md`](SECURITY.en.md).
 
 ## Contributing
 
-Bug reports, feature proposals, documentation improvements, and code contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md), use GitHub Issues, and follow the [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+Bug reports, feature proposals, documentation improvements, and code contributions are welcome. Read [`CONTRIBUTING.en.md`](CONTRIBUTING.en.md), use GitHub Issues, and follow the [`CODE_OF_CONDUCT.en.md`](CODE_OF_CONDUCT.en.md).
 
 ## License
 

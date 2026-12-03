@@ -57,7 +57,7 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 ### Changed
 
 - Version aligned to `1.0.0`; the package stays `private`, installs from source, and is not published to npm.
-- See [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) for the detailed notes.
+- See [`docs/RELEASE_NOTES.en.md`](docs/RELEASE_NOTES.en.md) for the detailed notes.
 
 ## [0.2.0] - 2026-12-02
 
@@ -92,5 +92,4 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 - Doctor diagnostics and audit logging with credential redaction.
 
 [1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0
-[0.2.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.1.0
+[0.2.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.2.0

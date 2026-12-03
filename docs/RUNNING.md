@@ -148,6 +148,67 @@ shell_list
 
 POSIX 终止会向 detached process group 发送 `SIGTERM`，等待 `shell.killGraceMs`，然后发送 `SIGKILL`。Windows 使用 `taskkill /PID <pid> /T /F` 终止进程树。
 
+## Gemini Cloud MCP 连接指南
+
+Gemini web 客户端的 "Cloud MCP" 功能要求 OAuth 2.1 客户端凭证（Client ID + Client Secret）。以下是已验证可用的完整配置流程。
+
+### 前提条件
+
+1. `auth.mode` 设为 `"oauth"` 且 `auth.oauth.issuerUrl` 指向公网 HTTPS URL（Cloudflare Tunnel 域名）。
+2. Server 通过 Cloudflare Tunnel 发布到该域名。
+3. Express 设置 `trust proxy`（代码中已处理）。
+4. OAuth 元数据与 token 端点通过 tunnel 可达（默认关闭公开 DCR `allowDynamicRegistration: false`，Gemini 使用本机 `oauth create-client` 签发的凭证；如需浏览器授权码流程，需在授权确认页输入本机服务端终端输出的一次性确认码或 `consentSecret`）。
+
+### 步骤 1：生成 OAuth 客户端凭证
+
+```bash
+node dist/cli.js oauth create-client --name "Gemini MCP"
+```
+
+输出：
+```json
+{
+  "client_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "client_secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "token_endpoint": "https://mcp.example.com/token",
+  "grant_type": "client_credentials"
+}
+```
+
+### 步骤 2：在 Gemini 中配置
+
+打开 Gemini → 设置 → 关联应用 → 自定义关联应用 → **Cloud MCP** 标签：
+
+| 字段 | 填写内容 |
+|------|----------|
+| Server URL | `https://mcp.example.com/mcp` |
+| OAuth 客户端 ID | 步骤 1 输出的 `client_id` |
+| OAuth 客户端密钥 | 步骤 1 输出的 `client_secret` |
+
+点击 **Next** 完成连接。
+
+### 连接流程说明
+
+1. Gemini 使用 Client ID + Secret 向 `/token` 端点发送 `grant_type=client_credentials` 请求。
+2. Server 验证凭证（timing-safe 比较），签发短期 access_token（默认 1 小时）。
+3. Gemini 使用 `Authorization: Bearer <token>` 调用 `/mcp` 端点。
+4. Access token 过期后，Gemini 用已保存的 Client ID 和 Secret 重新请求 `/token`；`client_credentials` 响应没有 refresh token。
+
+### 常见问题
+
+| 症状 | 原因 | 解决 |
+|------|------|------|
+| "未能自动向此服务器注册" | 未填写 Client ID/Secret，或凭证已失效 | 使用 `oauth create-client` 生成新凭证 |
+| 连接超时 | `issuerUrl` 与实际访问域名不匹配 | 检查 `auth.oauth.issuerUrl` 是否为 tunnel 域名 |
+| MCP 工具调用 401 | access_token 过期 | 正常现象；Gemini 重新请求 `/token`，再用新 token 调用 |
+| DCR 返回 500 | SDK rate limiter 看到代理转发的 `X-Forwarded-For`，但当前进程没有信任代理 | 使用本仓库当前代码；若自行修改 server，保留 `app.set("trust proxy", 1)` |
+
+### 安全注意事项
+
+- `client_secret` 是长期有效的凭证，请妥善保管，不要提交到版本控制。
+- 如需撤销凭证，删除 `oauth-clients.json` 中对应的条目并重启 server。
+- `client_credentials` 授予的 token 具有 `auth.oauth.defaultScopes` 和 `defaultRoots` 定义的权限范围。
+
 ## English
 
 ## Build and diagnose
@@ -293,67 +354,6 @@ Terminate:
 ```
 
 POSIX termination sends `SIGTERM` to the detached process group, waits `shell.killGraceMs`, and then sends `SIGKILL`. Windows terminates the tree with `taskkill /PID <pid> /T /F`.
-
-## Gemini Cloud MCP 连接指南
-
-Gemini web 客户端的 "Cloud MCP" 功能要求 OAuth 2.1 客户端凭证（Client ID + Client Secret）。以下是已验证可用的完整配置流程。
-
-### 前提条件
-
-1. `auth.mode` 设为 `"oauth"` 且 `auth.oauth.issuerUrl` 指向公网 HTTPS URL（Cloudflare Tunnel 域名）。
-2. Server 通过 Cloudflare Tunnel 发布到该域名。
-3. Express 设置 `trust proxy`（代码中已处理）。
-4. OAuth 元数据与 token 端点通过 tunnel 可达（默认关闭公开 DCR `allowDynamicRegistration: false`，Gemini 使用本机 `oauth create-client` 签发的凭证；如需浏览器授权码流程，需在授权确认页输入本机服务端终端输出的一次性确认码或 `consentSecret`）。
-
-### 步骤 1：生成 OAuth 客户端凭证
-
-```bash
-node dist/cli.js oauth create-client --name "Gemini MCP"
-```
-
-输出：
-```json
-{
-  "client_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-  "client_secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-  "token_endpoint": "https://mcp.example.com/token",
-  "grant_type": "client_credentials"
-}
-```
-
-### 步骤 2：在 Gemini 中配置
-
-打开 Gemini → 设置 → 关联应用 → 自定义关联应用 → **Cloud MCP** 标签：
-
-| 字段 | 填写内容 |
-|------|----------|
-| Server URL | `https://mcp.example.com/mcp` |
-| OAuth 客户端 ID | 步骤 1 输出的 `client_id` |
-| OAuth 客户端密钥 | 步骤 1 输出的 `client_secret` |
-
-点击 **Next** 完成连接。
-
-### 连接流程说明
-
-1. Gemini 使用 Client ID + Secret 向 `/token` 端点发送 `grant_type=client_credentials` 请求。
-2. Server 验证凭证（timing-safe 比较），签发短期 access_token（默认 1 小时）。
-3. Gemini 使用 `Authorization: Bearer <token>` 调用 `/mcp` 端点。
-4. Access token 过期后，Gemini 用已保存的 Client ID 和 Secret 重新请求 `/token`；`client_credentials` 响应没有 refresh token。
-
-### 常见问题
-
-| 症状 | 原因 | 解决 |
-|------|------|------|
-| "未能自动向此服务器注册" | 未填写 Client ID/Secret，或凭证已失效 | 使用 `oauth create-client` 生成新凭证 |
-| 连接超时 | `issuerUrl` 与实际访问域名不匹配 | 检查 `auth.oauth.issuerUrl` 是否为 tunnel 域名 |
-| MCP 工具调用 401 | access_token 过期 | 正常现象；Gemini 重新请求 `/token`，再用新 token 调用 |
-| DCR 返回 500 | SDK rate limiter 看到代理转发的 `X-Forwarded-For`，但当前进程没有信任代理 | 使用本仓库当前代码；若自行修改 server，保留 `app.set("trust proxy", 1)` |
-
-### 安全注意事项
-
-- `client_secret` 是长期有效的凭证，请妥善保管，不要提交到版本控制。
-- 如需撤销凭证，删除 `oauth-clients.json` 中对应的条目并重启 server。
-- `client_credentials` 授予的 token 具有 `auth.oauth.defaultScopes` 和 `defaultRoots` 定义的权限范围。
 
 ## Gemini Cloud MCP setup guide
 
