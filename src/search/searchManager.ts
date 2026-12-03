@@ -39,8 +39,12 @@ export interface SearchInput {
 }
 
 interface InternalSearchSession extends SearchSession {
+  type: "files" | "content";
+  maxResults: number;
   child?: ReturnType<typeof spawn>;
   timer?: NodeJS.Timeout;
+  writeChain: Promise<void>;
+  finalized?: boolean;
 }
 
 export interface ResolvedRipgrep {
@@ -67,6 +71,41 @@ export async function resolveRipgrep(config: AppConfig): Promise<ResolvedRipgrep
     // Optional package is not installed or its binary is unavailable.
   }
   throw new AppError("RIPGREP_NOT_FOUND", "ripgrep was not found; install rg or set search.ripgrepPath");
+}
+
+function validateGlob(glob: string): string {
+  if (!glob || /[\0\r\n]/.test(glob)) {
+    throw new AppError("PATH_INVALID", "Search glob must be a non-empty single-line string without NUL bytes");
+  }
+  return glob;
+}
+
+export function buildRipgrepArgs(
+  input: Pick<
+    SearchInput,
+    "type" | "pattern" | "isRegex" | "ignoreCase" | "includeGlobs" | "excludeGlobs" | "respectGitignore" | "includeHidden"
+  >,
+  targetPath: string
+): string[] {
+  const args = input.type === "files" ? ["--no-messages", "--files"] : ["--json", "--no-messages"];
+  if (input.type === "content") {
+    if (!input.isRegex) args.push("--fixed-strings");
+    if (input.ignoreCase) args.push("--ignore-case");
+  }
+  if (!input.respectGitignore) args.push("--no-ignore");
+  if (input.includeHidden) args.push("--hidden");
+  for (const glob of input.includeGlobs ?? []) {
+    args.push(`--glob=${validateGlob(glob)}`);
+  }
+  for (const glob of input.excludeGlobs ?? []) {
+    args.push(`--glob=!${validateGlob(glob)}`);
+  }
+  if (input.type === "content") {
+    args.push("--max-count", "1000", "--", input.pattern, targetPath);
+  } else {
+    args.push("--", targetPath);
+  }
+  return args;
 }
 
 export class SearchManager {
@@ -111,32 +150,38 @@ export class SearchManager {
     const id = randomUUID();
     const resultPath = path.join(this.config.stateDir, "search", `${id}.jsonl`);
     await fs.writeFile(resultPath, "", { mode: 0o600 });
-    const args = ["--json", "--no-messages"];
-    if (input.type === "files") args.push("--files");
-    if (input.type === "content") {
-      if (!input.isRegex) args.push("--fixed-strings");
-      if (input.ignoreCase) args.push("--ignore-case");
-      args.push(input.pattern);
-    }
-    if (!input.respectGitignore) args.push("--no-ignore");
-    if (input.includeHidden) args.push("--hidden");
-    for (const glob of input.includeGlobs ?? []) args.push("--glob", glob);
-    for (const glob of input.excludeGlobs ?? []) args.push("--glob", `!${glob}`);
-    args.push("--max-count", "1000");
-    args.push(access.realPath);
+    const args = buildRipgrepArgs(input, access.realPath);
 
+    const hardResultCap = this.config.search.maxResultsPerPage * 10;
+    const maxResults = Math.min(input.maxResults ?? hardResultCap, hardResultCap);
     const session: InternalSearchSession = {
       id,
       ownerId: input.ownerId,
+      type: input.type,
+      maxResults,
       status: "running",
       resultPath,
       resultBytes: 0,
       totalResults: 0,
       exitCode: null,
       startedAt: Date.now(),
-      warnings: []
+      warnings: [],
+      writeChain: Promise.resolve()
     };
     this.sessions.set(id, session);
+
+    const finalizeSession = (code: number | null, fallbackStatus: SearchStatus): void => {
+      if (session.finalized) return;
+      session.finalized = true;
+      if (session.timer) clearTimeout(session.timer);
+      if (session.status === "running") session.status = fallbackStatus;
+      session.exitCode = code;
+      session.endedAt = Date.now();
+      const owned = this.activeByOwner.get(session.ownerId) ?? 0;
+      if (owned <= 1) this.activeByOwner.delete(session.ownerId);
+      else this.activeByOwner.set(session.ownerId, owned - 1);
+      this.activeTotal -= 1;
+    };
 
     const timeoutMs = Math.min(input.timeoutMs ?? this.config.search.timeoutMs, this.config.search.maxTimeoutMs);
     session.timer = setTimeout(() => {
@@ -144,6 +189,7 @@ export class SearchManager {
       session.warnings.push("Search stopped at timeout");
       session.child?.kill("SIGTERM");
     }, timeoutMs);
+    session.timer.unref?.();
 
     const child = spawn(ripgrep.path, args, {
       cwd: access.root.realPath,
@@ -152,14 +198,20 @@ export class SearchManager {
     });
     session.child = child;
     let remainder = "";
+    const enqueueLines = (lines: string[]): void => {
+      if (lines.length === 0) return;
+      session.writeChain = session.writeChain
+        .then(() => this.consumeLines(session, lines))
+        .catch(() => {
+          session.warnings.push("Some ripgrep output could not be parsed");
+        });
+    };
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => {
       remainder += chunk;
       const lines = remainder.split(/\r?\n/);
       remainder = lines.pop() ?? "";
-      void this.consumeLines(session, lines).catch(() => {
-        session.warnings.push("Some ripgrep output could not be parsed");
-      });
+      enqueueLines(lines);
     });
     child.stderr?.on("data", (chunk: Buffer | string) => {
       const text = chunk.toString("utf8").trim();
@@ -168,17 +220,16 @@ export class SearchManager {
     child.on("error", (error) => {
       session.status = "error";
       session.warnings.push(error.message);
+      finalizeSession(null, "error");
     });
     child.on("close", (code) => {
-      if (session.timer) clearTimeout(session.timer);
-      if (session.status === "running") session.status = "completed";
-      session.exitCode = code;
-      session.endedAt = Date.now();
-      const owned = this.activeByOwner.get(session.ownerId) ?? 0;
-      if (owned <= 1) this.activeByOwner.delete(session.ownerId);
-      else this.activeByOwner.set(session.ownerId, owned - 1);
-      this.activeTotal -= 1;
-      void this.consumeLines(session, remainder ? [remainder] : []).catch(() => {});
+      if (remainder) {
+        enqueueLines([remainder]);
+        remainder = "";
+      }
+      void session.writeChain.finally(() => {
+        finalizeSession(code, "completed");
+      });
     });
 
     return this.publicSession(session);
@@ -188,20 +239,26 @@ export class SearchManager {
     const output: string[] = [];
     for (const line of lines) {
       if (!line.trim()) continue;
-      let event: unknown;
-      try {
-        event = JSON.parse(line);
-      } catch {
-        continue;
+      let serialized: string;
+      if (session.type === "files") {
+        serialized = JSON.stringify({ type: "file", data: { path: { text: line } } });
+      } else {
+        let event: unknown;
+        try {
+          event = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        const record = event as { type?: string; data?: unknown };
+        if (record.type !== "match") continue;
+        serialized = JSON.stringify(record);
       }
-      const record = event as { type?: string; data?: unknown };
-      if (record.type !== "match") continue;
-      if (session.totalResults >= this.config.search.maxResultsPerPage * 10) {
-        session.warnings.push("Stopped recording results at internal result cap");
+      if (session.totalResults >= session.maxResults) {
+        session.warnings.push("Stopped recording results at maxResults cap");
         session.child?.kill("SIGTERM");
         break;
       }
-      output.push(JSON.stringify(record));
+      output.push(serialized);
       session.totalResults += 1;
     }
     if (output.length === 0) return;
@@ -226,16 +283,35 @@ export class SearchManager {
 
   async read(sessionId: string, ownerId: string, cursor = 0, maxResults = 500): Promise<{ session: SearchSession; results: unknown[]; nextCursor: string | null }> {
     const session = this.get(sessionId, ownerId);
-    const offset = Math.max(0, cursor);
+    if (!Number.isSafeInteger(cursor) || cursor < 0) {
+      throw new AppError("PATH_INVALID", "cursor must be a non-negative integer byte offset");
+    }
+    const offset = cursor;
+    const remaining = session.resultBytes - offset;
+    if (remaining <= 0) {
+      return { session, results: [], nextCursor: null };
+    }
     const limit = Math.min(maxResults, this.config.search.maxResultsPerPage);
     const handle = await fs.open(session.resultPath, "r");
     try {
-      const buffer = Buffer.alloc(Math.min(session.resultBytes - offset, 5 * 1024 * 1024));
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
-      const text = buffer.subarray(0, bytesRead).toString("utf8");
-      const lines = text.split(/\r?\n/).filter(Boolean);
-      const results = lines.slice(0, limit).map((line) => JSON.parse(line) as unknown);
-      const consumed = lines.slice(0, limit).reduce((sum, line) => sum + Buffer.byteLength(line + "\n"), 0);
+      const maxChunkCap = Math.min(remaining, 8 * 1024 * 1024);
+      let chunkSize = Math.min(remaining, 1024 * 1024);
+      let slice = Buffer.alloc(0);
+      let lastNewline = -1;
+      while (true) {
+        const buffer = Buffer.alloc(chunkSize);
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
+        slice = buffer.subarray(0, bytesRead);
+        lastNewline = slice.lastIndexOf(0x0a);
+        if (lastNewline >= 0 || chunkSize >= maxChunkCap || bytesRead < chunkSize) break;
+        chunkSize = Math.min(maxChunkCap, chunkSize * 2);
+      }
+      const completeBytes = lastNewline >= 0 ? slice.subarray(0, lastNewline + 1) : slice;
+      const rawLines = completeBytes.toString("utf8").split("\n");
+      if (rawLines.at(-1) === "") rawLines.pop();
+      const selected = rawLines.filter(Boolean).slice(0, limit);
+      const results = selected.map((line) => JSON.parse(line) as unknown);
+      const consumed = selected.reduce((sum, line) => sum + Buffer.byteLength(`${line}\n`, "utf8"), 0);
       const nextOffset = offset + consumed;
       return {
         session,
@@ -258,9 +334,13 @@ export class SearchManager {
   }
 
   private publicSession(session: InternalSearchSession): SearchSession {
-    const { child: _child, timer: _timer, ...rest } = session;
+    const { child: _child, timer: _timer, writeChain: _writeChain, finalized: _finalized, type: _type, maxResults: _maxResults, ...rest } = session;
     void _child;
     void _timer;
+    void _writeChain;
+    void _finalized;
+    void _type;
+    void _maxResults;
     return { ...rest, warnings: [...rest.warnings].slice(-50) };
   }
 }
