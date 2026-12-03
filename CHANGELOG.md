@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-03
+
+### 修复
+
+- 修复 `ShellManager` 在 `hardTimeoutMs` 触发超时后因 `status` 已置为 `"timeout"` 导致 `killSession` 提前返回、未真实终止子进程的问题（统一改为基于 `finalized` 判定存活、升级 `SIGKILL` 与容错）。
+- 修复 `test/shellManager.test.ts` 在 Windows 下清理后台超时会话临时目录时的 `EBUSY` 竞态（轮询确认 `endedAt` 落盘并为 `rm` 增加重试）。
+
 ## [1.1.0] - 2026-12-03
 
 ### 新增
@@ -96,6 +103,7 @@
 - Bearer 和 Cloudflare Access 身份认证、subject scopes/root 子集、HTTP session pinning、按 subject 配额、速率限制、command policy、本地 command approval，以及可选 Docker/Podman shell sandboxing。
 - Doctor diagnostics 和带有凭证 redaction 的 audit logging。
 
+[1.1.1]: https://github.com/zulinliu/local-computer-mcp/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/zulinliu/local-computer-mcp/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/zulinliu/local-computer-mcp/releases/tag/v0.2.0

@@ -4,7 +4,7 @@
 
 ## Supported version
 
-Version 1.1.0 and the default `main` branch are supported. Always update to the latest `main` or tagged release before reporting a regression.
+Version 1.1.1 and the default `main` branch are supported. Always update to the latest `main` or tagged release before reporting a regression.
 
 ## Reporting a vulnerability
 

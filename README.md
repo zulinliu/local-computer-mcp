@@ -11,7 +11,7 @@ Gemini 网页版碰不到你的电脑。装上这个 MCP server，它就能读�
 
 `local-computer-mcp` 跑在你自己的电脑上，把这些能力开放给 MCP 客户端：文件读写、基于 ripgrep 的全文搜索、shell 会话、进程管理，以及 Cloudflare Tunnel 远程访问。Linux、macOS、Windows，Node.js 22.12+，共 22 个工具。
 
-> 状态：稳定版 1.1.0。工具接口已冻结，身份认证、授权、subject 隔离、速率限制、命令策略、可选审批和可选容器沙箱等安全加固已实现。它本身并不是 OS 级沙箱。`main` 上的未发布改动见 [`CHANGELOG.md`](CHANGELOG.md) 的 `Unreleased`。
+> 状态：稳定版 1.1.1。工具接口已冻结，身份认证、授权、subject 隔离、速率限制、命令策略、可选审批和可选容器沙箱等安全加固已实现。它本身并不是 OS 级沙箱。`main` 上的未发布改动见 [`CHANGELOG.md`](CHANGELOG.md) 的 `Unreleased`。
 
 Gemini 网页版的接入步骤（OAuth 客户端凭证）见 [`docs/RUNNING.md`](docs/RUNNING.md) 的「Gemini Cloud MCP 连接指南」。
 
@@ -59,7 +59,7 @@ npm run release:check
 
 ```jsonc
 {
-  "server": { "name": "local-computer-mcp", "version": "1.1.0" },
+  "server": { "name": "local-computer-mcp", "version": "1.1.1" },
   "roots": [
     { "name": "work", "path": "~/work", "mode": "rw" },
     { "name": "docs", "path": "~/Documents/reference", "mode": "ro" }

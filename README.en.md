@@ -11,7 +11,7 @@ The Gemini web app can't reach your computer. Install this MCP server and it can
 
 `local-computer-mcp` runs on your own machine and exposes those capabilities to MCP clients: filesystem read/write, ripgrep-backed search, shell sessions, process management, and remote access through a Cloudflare Tunnel. Linux, macOS, and Windows on Node.js 22.12+, 22 tools in total.
 
-> Status: stable 1.1.0. The tool surface is frozen and security hardening is implemented for authentication, authorization, subject isolation, rate limits, command policy, optional approval, and optional container sandboxing. It is not an OS-level sandbox by itself. Unreleased changes on `main` are listed under `Unreleased` in [`CHANGELOG.en.md`](CHANGELOG.en.md).
+> Status: stable 1.1.1. The tool surface is frozen and security hardening is implemented for authentication, authorization, subject isolation, rate limits, command policy, optional approval, and optional container sandboxing. It is not an OS-level sandbox by itself. Unreleased changes on `main` are listed under `Unreleased` in [`CHANGELOG.en.md`](CHANGELOG.en.md).
 
 The Gemini web app setup steps (OAuth client credentials) are in the "Gemini Cloud MCP setup guide" section of [`docs/RUNNING.md`](docs/RUNNING.md).
 
@@ -59,7 +59,7 @@ Workspace access is determined by explicit `roots`; the code does not automatica
 
 ```jsonc
 {
-  "server": { "name": "local-computer-mcp", "version": "1.1.0" },
+  "server": { "name": "local-computer-mcp", "version": "1.1.1" },
   "roots": [
     { "name": "work", "path": "~/work", "mode": "rw" },
     { "name": "docs", "path": "~/Documents/reference", "mode": "ro" }
