@@ -11,6 +11,7 @@
 
 - `AUTHORS.md` 和 `AUTHORS.en.md` 声明 zulinliu 是唯一作者和维护者。
 - `check:author` 在发布检查和 CI 中强制校验 Git 作者、committer、tagger、package author 和共享作者署名。
+- `AGENTS.md` 和 `docs/AGENT_CONTEXT.md` 提供 Agent 工作入口、当前事实、决策记录和迭代脉络。
 
 ### 变更
 

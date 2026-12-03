@@ -10,6 +10,7 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 
 - `AUTHORS.md` and `AUTHORS.en.md` declare zulinliu as the sole author and maintainer.
 - `check:author` enforces Git author, committer, tagger, package author, and shared-author checks in release checks and CI.
+- `AGENTS.md` and `docs/AGENT_CONTEXT.md` provide the Agent entry point, current facts, decision log, and iteration history.
 
 ### Changed
 

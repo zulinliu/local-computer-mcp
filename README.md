@@ -11,9 +11,20 @@ Gemini 网页版碰不到你的电脑。装上这个 MCP server，它就能读�
 
 `local-computer-mcp` 跑在你自己的电脑上，把这些能力开放给 MCP 客户端：文件读写、基于 ripgrep 的全文搜索、shell 会话、进程管理，以及 Cloudflare Tunnel 远程访问。Linux、macOS、Windows，Node.js 22.12+，共 22 个工具。
 
-> 状态：1.0.0。工具接口已冻结，身份认证、授权、subject 隔离、速率限制、命令策略、可选审批和可选容器沙箱等安全加固已实现。它本身并不是 OS 级沙箱。
+> 状态：稳定版 1.0.0。工具接口已冻结，身份认证、授权、subject 隔离、速率限制、命令策略、可选审批和可选容器沙箱等安全加固已实现。它本身并不是 OS 级沙箱。`main` 上的未发布改动见 [`CHANGELOG.md`](CHANGELOG.md) 的 `Unreleased`。
 
 Gemini 网页版的接入步骤（OAuth 客户端凭证）见 [`docs/RUNNING.md`](docs/RUNNING.md) 的「Gemini Cloud MCP 连接指南」。
+
+## 项目文档
+
+- 运行、stdio/HTTP、Cloudflare Tunnel：[`docs/RUNNING.md`](docs/RUNNING.md)
+- 配置、认证、scopes、审批和沙箱：[`docs/CONFIG.md`](docs/CONFIG.md)
+- 设计基线与历史快照：[`docs/DESIGN.md`](docs/DESIGN.md)
+- 验证记录：[`docs/VALIDATION.md`](docs/VALIDATION.md)
+- 发版流程：[`docs/RELEASING.md`](docs/RELEASING.md)
+- 版本历史：[`CHANGELOG.md`](CHANGELOG.md)；详细发布说明：[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)
+- 治理与贡献：[`AUTHORS.md`](AUTHORS.md)、[`GOVERNANCE.md`](GOVERNANCE.md)、[`CONTRIBUTING.md`](CONTRIBUTING.md)、[`SECURITY.md`](SECURITY.md)、[`SUPPORT.md`](SUPPORT.md)
+- Agent 工作入口：[`AGENTS.md`](AGENTS.md)；完整上下文：[`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTEXT.md)
 
 ## 环境要求
 
@@ -34,9 +45,17 @@ npm test
 
 CI 覆盖 Ubuntu、macOS 和 Windows 上的 Node.js 22 与 24。
 
+完整发布检查：
+
+```bash
+npm run release:check
+```
+
 ## 创建配置
 
 在 Linux/macOS 上创建 `~/.config/local-computer-mcp/config.jsonc`，或在 Windows 上创建 `%APPDATA%\local-computer-mcp\config.jsonc`：
+
+工作区范围由 `roots` 显式决定；代码不会自动把整个 home directory 当作默认工作区。
 
 ```jsonc
 {

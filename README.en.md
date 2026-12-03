@@ -11,9 +11,20 @@ The Gemini web app can't reach your computer. Install this MCP server and it can
 
 `local-computer-mcp` runs on your own machine and exposes those capabilities to MCP clients: filesystem read/write, ripgrep-backed search, shell sessions, process management, and remote access through a Cloudflare Tunnel. Linux, macOS, and Windows on Node.js 22.12+, 22 tools in total.
 
-> Status: 1.0.0. The tool surface is frozen and security hardening is implemented for authentication, authorization, subject isolation, rate limits, command policy, optional approval, and optional container sandboxing. It is not an OS-level sandbox by itself.
+> Status: stable 1.0.0. The tool surface is frozen and security hardening is implemented for authentication, authorization, subject isolation, rate limits, command policy, optional approval, and optional container sandboxing. It is not an OS-level sandbox by itself. Unreleased changes on `main` are listed under `Unreleased` in [`CHANGELOG.en.md`](CHANGELOG.en.md).
 
 The Gemini web app setup steps (OAuth client credentials) are in the "Gemini Cloud MCP setup guide" section of [`docs/RUNNING.md`](docs/RUNNING.md).
+
+## Project documentation
+
+- Running, stdio/HTTP, and Cloudflare Tunnel: [`docs/RUNNING.md`](docs/RUNNING.md)
+- Configuration, authentication, scopes, approval, and sandboxing: [`docs/CONFIG.md`](docs/CONFIG.md)
+- Design baseline and historical snapshots: [`docs/DESIGN.md`](docs/DESIGN.md)
+- Validation records: [`docs/VALIDATION.md`](docs/VALIDATION.md)
+- Release process: [`docs/RELEASING.md`](docs/RELEASING.md)
+- Version history: [`CHANGELOG.en.md`](CHANGELOG.en.md); detailed release notes: [`docs/RELEASE_NOTES.en.md`](docs/RELEASE_NOTES.en.md)
+- Governance and contribution: [`AUTHORS.en.md`](AUTHORS.en.md), [`GOVERNANCE.en.md`](GOVERNANCE.en.md), [`CONTRIBUTING.en.md`](CONTRIBUTING.en.md), [`SECURITY.en.md`](SECURITY.en.md), [`SUPPORT.en.md`](SUPPORT.en.md)
+- Agent entry point: [`AGENTS.md`](AGENTS.md); full context: [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTEXT.md)
 
 ## Requirements
 
@@ -34,9 +45,17 @@ npm test
 
 CI covers Ubuntu, macOS, and Windows on Node.js 22 and 24.
 
+Full release check:
+
+```bash
+npm run release:check
+```
+
 ## Create a config
 
 Create `~/.config/local-computer-mcp/config.jsonc` on Linux/macOS, or `%APPDATA%\local-computer-mcp\config.jsonc` on Windows:
+
+Workspace access is determined by explicit `roots`; the code does not automatically expose the whole home directory as a default workspace.
 
 ```jsonc
 {
