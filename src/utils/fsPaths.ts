@@ -86,6 +86,7 @@ export function validatePathCharacters(input: string): void {
 
   const components = input.split(/[\\/]+/).filter(Boolean);
   for (const component of components) {
+    if (component === "." || component === "..") continue;
     if (/\.$/.test(component) || / $/.test(component)) {
       throw new AppError("PATH_INVALID", `Windows path component ends with dot or space: ${component}`);
     }

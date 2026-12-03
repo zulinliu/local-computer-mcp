@@ -89,7 +89,7 @@ describe("shell process termination and lifecycle", () => {
       const session = await manager.start({
         ownerId: "tester",
         cwd: workspace,
-        argv: [process.execPath, "-e", "for (let i = 0; i < 40; i++) console.log('line-' + i + '-' + 'x'.repeat(30));"]
+        argv: [process.execPath, "-e", "let i = 0; const t = setInterval(() => { console.log('line-' + i + '-' + 'x'.repeat(80)); if (++i >= 12) clearInterval(t); }, 15);"]
       });
       let cursor = 0;
       let combined = "";
@@ -103,7 +103,7 @@ describe("shell process termination and lifecycle", () => {
       }
       expect(pages).toBeGreaterThan(1);
       expect(combined).toContain("line-0-");
-      expect(combined).toContain("line-39-");
+      expect(combined).toContain("line-11-");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
