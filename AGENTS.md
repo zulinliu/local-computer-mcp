@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-- 稳定版是 `v1.1.1`。`main` 可能包含发布后的治理或文档改动，未发布内容以 `CHANGELOG.md` 的 `Unreleased` 为准。
+- 稳定版是 `v1.1.2`。`main` 可能包含发布后的治理或文档改动，未发布内容以 `CHANGELOG.md` 的 `Unreleased` 为准。
 - 工具面冻结为 22 个 tools，清单见 `README.md`。
 - 远程模式必须使用 `bearer`、`cloudflare-access` 或 `oauth` 认证；本项目不是 OS 级沙箱。
 - 唯一作者是 `zulinliu <20635344+zulinliu@users.noreply.github.com>`；`npm run check:author` 会拒绝其他 Git author、committer、tagger 或共享作者署名。

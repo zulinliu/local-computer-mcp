@@ -31,7 +31,7 @@
 
 截至 2026-12-03：
 
-- 稳定版：`v1.1.1`（包含 4 项 P0 安全加固、16 项 P1 核心缺陷修复、审计正则 ReDoS 修复、测试孤儿进程治理及文档/`AGENTS.md` 对齐）。
+- 稳定版：`v1.1.2`（在 `v1.1.1` 后收紧 `shell_read`/`search_more` 游标边界校验，并治理测试临时目录清理）。
 - 未发布内容以 `CHANGELOG.md` 的 `Unreleased` 为准；本地测试现为 18 个测试文件 / 61 个用例，0 失败。
 - 工具面：22 个 tools。
   - `fs_*` 11 个。
@@ -209,6 +209,8 @@ CI：
   - **阶段一（4 项 P0 安全漏洞）**：OAuth DCR 默认关闭且仅发公开 PKCE 客户端、`/authorize/consent` 强制操作员确认码/CSRF/3 次失败销毁并消除反射型 XSS、`shell_start` `envGuard` + 沙箱宿主机环境隔离与 `--env-file`/`--cap-drop ALL`、`search_start` ripgrep `--` 与 `--glob=` 防选项注入。
   - **阶段二（16 项 P1 缺陷 + 性能/进程治理）**：`http.allowedHosts` 与 10 MiB 请求体真正生效、`root://` 路径解析、UTF-8/BOM 分页与 `maxBytes` 钳制、CRLF/`$&` 安全编辑、`fs_copy`/`fs_move` 防自删与权限保留、`search_start(type: "files")` 与分页修复、`ShellManager` 分页与配额/超时修复、Windows `.cmd`/`.bat` 元字符转义、Cloudflare Access 无尾斜杠 `iss` 兼容、`config validate` 完整干跑校验、`AuditLogger` ReDoS 修复，以及清理 67 个宿主机孤儿测试进程并修复 `test/shellManager.test.ts` 泄漏。
   - **阶段三（文档与 Agent 规范）**：修复 `docs/CONFIG.md` 示例冲突、`docs/RUNNING.md` 中文指南归位、`docs/VALIDATION.md` 测试口径、`CHANGELOG` 无效 `v0.1.0` 链接、5 处英文互链、`NOTICE` 锚点、`SECURITY` 链接，并在 `AGENTS.md` 沉淀模块路由与安全不变量。
+- 16:16 收紧 `shell_read` 和 `search_more` 的游标校验，必须使用上一次响应的 `nextCursor` 或等价的 JSONL 记录边界；同步补齐测试临时目录清理和慢 CLI 测试超时。
+- 20:03 完成 `v1.1.2` Linux 发布前门禁；tag 触发的三平台 CI 和 GitHub Release 由 workflow 验证。
 
 ## 10. 关键决策和理由
 

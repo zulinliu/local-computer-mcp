@@ -8,11 +8,27 @@
 
 ## 中文
 
-## 2026-12-03 Linux 安全加固与核心缺陷修复回归（Unreleased）
+## 2026-12-03 Linux v1.1.2 发布前门禁
 
 ### 环境
 
-- Product build：`main`（v1.0.0 后未发布变更）。
+- Product build：v1.1.2 release candidate（`main`，包含 `24c2968` 和 `c4a80fc`）。
+- Host：Linux x86_64，Node.js v24.18.0。
+
+### 结果
+
+- `npm ci` 成功。
+- `npm run release:check`（typecheck + check:author + build + test + `npm pack --dry-run`）通过。
+- `npm audit --omit=dev` 通过：0 vulnerabilities。
+- `npm test` 通过：18 个测试文件，61 个用例，0 失败。
+- 覆盖范围：在既有安全与核心回归之上，额外覆盖 `shell_read` 和 `search_more` 的非记录边界游标拒绝，以及测试临时目录清理。
+- 不包含 tag 触发的三平台 × Node.js 22/24 GitHub Actions 结果；该结果随 `v1.1.2` tag 的 Release workflow 验证。
+
+## 2026-12-03 Linux 安全加固与核心缺陷修复回归（v1.1.1 后）
+
+### 环境
+
+- Product build：`main`（v1.1.1 后、v1.1.2 前的安全与缺陷修复）。
 - Host：Linux x86_64，Node.js v24.18.0。
 
 ### 结果

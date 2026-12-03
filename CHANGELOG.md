@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-03
+
+### 修复
+
+- `shell_read` 与 `search_more` 现在校验 `cursor` 必须落在 JSONL 记录边界；无效游标会返回可操作的 `PATH_INVALID` 错误，而不是解析损坏记录。
+
+### 变更
+
+- 补齐多组测试的临时目录清理，并为较慢的 `config validate` CLI 测试放宽超时。
+
 ## [1.1.1] - 2026-12-03
 
 ### 修复
@@ -103,6 +113,7 @@
 - Bearer 和 Cloudflare Access 身份认证、subject scopes/root 子集、HTTP session pinning、按 subject 配额、速率限制、command policy、本地 command approval，以及可选 Docker/Podman shell sandboxing。
 - Doctor diagnostics 和带有凭证 redaction 的 audit logging。
 
+[1.1.2]: https://github.com/zulinliu/local-computer-mcp/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/zulinliu/local-computer-mcp/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/zulinliu/local-computer-mcp/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0

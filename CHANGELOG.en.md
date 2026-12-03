@@ -6,6 +6,16 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-03
+
+### Fixed
+
+- `shell_read` and `search_more` now require `cursor` values to align with JSONL record boundaries. Invalid cursors return an actionable `PATH_INVALID` error instead of parsing corrupt records.
+
+### Changed
+
+- Added temporary-directory cleanup across more tests and relaxed the timeout for the slower `config validate` CLI test.
+
 ## [1.1.1] - 2026-12-03
 
 ### Fixed
@@ -102,6 +112,7 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 - Bearer and Cloudflare Access authentication, subject scopes/root subsets, HTTP session pinning, per-subject quotas, rate limits, command policy, local command approval, and optional Docker/Podman shell sandboxing.
 - Doctor diagnostics and audit logging with credential redaction.
 
+[1.1.2]: https://github.com/zulinliu/local-computer-mcp/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/zulinliu/local-computer-mcp/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/zulinliu/local-computer-mcp/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/zulinliu/local-computer-mcp/compare/v0.2.0...v1.0.0
