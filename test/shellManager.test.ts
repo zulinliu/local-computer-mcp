@@ -105,7 +105,7 @@ describe("shell process termination and lifecycle", () => {
       expect(combined).toContain("line-0-");
       expect(combined).toContain("line-11-");
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -137,8 +137,9 @@ describe("shell process termination and lifecycle", () => {
         hardTimeoutMs: 300
       });
       await expect.poll(() => manager.get(bg.id, "tester").status, { timeout: 5_000 }).toBe("timeout");
+      await expect.poll(() => manager.get(bg.id, "tester").endedAt, { timeout: 5_000 }).toBeTypeOf("number");
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 });

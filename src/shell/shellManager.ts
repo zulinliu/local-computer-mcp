@@ -318,7 +318,7 @@ export class ShellManager {
 
   async killSession(sessionId: string, signal: NodeJS.Signals = "SIGTERM", ownerId?: string): Promise<ShellSession> {
     const session = this.internal(sessionId, ownerId);
-    if (session.status !== "running" || !session.child || session.pid === null) return this.publicSession(session);
+    if (session.finalized || !session.child || session.pid === null) return this.publicSession(session);
     try {
       if (session.sandbox) {
         await this.runHelper(
@@ -327,13 +327,17 @@ export class ShellManager {
         );
         if (signal === "SIGTERM") {
           const exited = await new Promise<boolean>((resolve) => {
+            if (session.finalized) {
+              resolve(true);
+              return;
+            }
             const timer = setTimeout(() => resolve(false), this.config.shell.killGraceMs);
             session.child?.once("close", () => {
               clearTimeout(timer);
               resolve(true);
             });
           });
-          if (!exited && session.status === "running") {
+          if (!exited && !session.finalized) {
             await this.runHelper(
               session.sandbox.executable,
               ["kill", "--signal", "SIGKILL", session.sandbox.containerName]
@@ -346,18 +350,26 @@ export class ShellManager {
         process.kill(-session.pid, signal);
         if (signal === "SIGTERM") {
           const exited = await new Promise<boolean>((resolve) => {
+            if (session.finalized) {
+              resolve(true);
+              return;
+            }
             const timer = setTimeout(() => resolve(false), this.config.shell.killGraceMs);
             session.child?.once("close", () => {
               clearTimeout(timer);
               resolve(true);
             });
           });
-          if (!exited && session.status === "running") {
+          if (!exited && !session.finalized) {
             process.kill(-session.pid, "SIGKILL");
           }
         }
       }
       await new Promise<void>((resolve) => {
+        if (session.finalized) {
+          resolve();
+          return;
+        }
         const timer = setTimeout(resolve, 2000);
         session.child?.once("close", () => {
           clearTimeout(timer);
@@ -367,7 +379,7 @@ export class ShellManager {
     } catch (error) {
       if (session.sandbox && /not running|No such container/i.test(errorMessage(error))) {
         await new Promise<void>((resolve) => {
-          if (session.status !== "running") {
+          if (session.finalized) {
             resolve();
             return;
           }
@@ -377,12 +389,12 @@ export class ShellManager {
             resolve();
           });
         });
-        if (session.status === "running") {
+        if (!session.finalized) {
           throw new AppError("PROCESS_KILL_FAILED", `Failed to terminate shell session ${sessionId}`, error);
         }
         return this.publicSession(session);
       }
-      if (session.status === "running") {
+      if (!session.finalized) {
         throw new AppError("PROCESS_KILL_FAILED", `Failed to terminate shell session ${sessionId}`, error);
       }
     }
