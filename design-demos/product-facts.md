@@ -6,7 +6,7 @@
 
 - 名字：`local-computer-mcp`。用户 2026-12-02 明确决定**不改名**，理由："比较贴合实际情况，工具属性"。
 - 代码版本：`package.json` = `0.2.0`（核实：`cat package.json`）。README 状态行仍写 `0.1.0 release candidate`，tag 停在 `v0.2.0`。三处不一致，待 1.0.0 对齐。
-- CI：`main` 最近一轮成功（核实：`gh run list`，2026-12-02T10:04Z，三平台 × Node 22/24）。
+- CI：`main` 最近一轮成功（核实：`gh run list`，2026-12-02 18:04 Asia/Shanghai，三平台 × Node 22/24）。
 - 工具面：22 个 MCP tools（`fs_*` ×11、`shell_*` ×5、`search_*` ×3、`process_*` ×2、`system_info` ×1）。核实方式：`grep` 冻结清单 `test/mcpClient.test.ts`，去重后 22 个，2026-12-02。
 - `doctor` 真实输出：JSON 文档，`ok` 加 9 项检查（platform / node / root:home / ripgrep / shell / cloudflared / auth / oauth / storage）。核实方式：`node dist/cli.js doctor`，2026-12-02。`assets/doctor-real.txt` 是上一轮整理的摘要表，只取了 5 项，不是原样输出。真实输出里带作者本机的路径和域名（`~/...`、`mcp.example.com`、linuxbrew 下的 rg 路径），公开物料里不出现。
 - GitHub 社交预览：PNG/JPG/GIF，小于 1 MB，至少 640×320，推荐 1280×640。核实方式：docs.github.com「Customizing your repository's social media preview」，2026-12-02。

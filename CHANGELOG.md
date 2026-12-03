@@ -3,7 +3,7 @@
 中文 | [English](CHANGELOG.en.md)
 
 
-所有重要变更都记录在这里。格式遵循 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循 [Semantic Versioning](https://semver.org/)。
+所有重要变更都记录在这里。格式遵循 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)；版本遵循 [Semantic Versioning](https://semver.org/)。日期为发布当天的 Asia/Shanghai（UTC+8）日期。
 
 ## [Unreleased]
 
@@ -16,7 +16,7 @@
 
 - 关闭 Dependabot；依赖更新由 zulinliu 手工验证、修改并提交。
 
-## [1.0.0] - 2026-12-02
+## [1.0.0] - 2026-12-03
 
 ### 新增
 

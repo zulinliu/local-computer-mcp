@@ -19,7 +19,7 @@
 1. 确认 `main` 分支 CI 通过（Ubuntu/macOS/Windows × Node.js 22/24）。
 2. 更新 `package.json` 中的 `version` 字段。
 3. 更新 `CHANGELOG.md` 和 `CHANGELOG.en.md`：
-   - 中文条目写入 `CHANGELOG.md`，英文条目写入 `CHANGELOG.en.md`。两个文件都在顶部新增 `## [<version>] - <日期>`，分类遵循 Keep a Changelog。
+   - 中文条目写入 `CHANGELOG.md`，英文条目写入 `CHANGELOG.en.md`。两个文件都在顶部新增 `## [<version>] - <日期>`，分类遵循 Keep a Changelog。`<日期>` 填发布当天的 Asia/Shanghai（UTC+8）日期，不填 UTC 日期。
    - 需要展开的版本再在 `docs/RELEASE_NOTES.md` 和 `docs/RELEASE_NOTES.en.md` 顶部补详细说明（`## <version> - <日期>`），并在对应 CHANGELOG 条目里互链。
 4. 提交并推送：`git commit -m "chore: 发布 v<version>"`。
 5. 创建 tag 并推送：
@@ -79,7 +79,7 @@ The current version is tracked by the `version` field in `package.json`.
 1. Ensure CI passes on `main` (Ubuntu/macOS/Windows × Node.js 22/24).
 2. Update the `version` field in `package.json`.
 3. Update `CHANGELOG.md` and `CHANGELOG.en.md`:
-   - Write the Chinese entry in `CHANGELOG.md` and the English entry in `CHANGELOG.en.md`. Add `## [<version>] - <date>` at the top of both files, following Keep a Changelog categories.
+   - Write the Chinese entry in `CHANGELOG.md` and the English entry in `CHANGELOG.en.md`. Add `## [<version>] - <date>` at the top of both files, following Keep a Changelog categories. `<date>` is the Asia/Shanghai (UTC+8) release date, not the UTC date.
    - For versions that need expanded notes, also add detailed entries at the top of `docs/RELEASE_NOTES.md` and `docs/RELEASE_NOTES.en.md` (`## <version> - <date>`), and cross-link them from the corresponding CHANGELOG entry.
 4. Commit and push: `git commit -m "chore: 发布 v<version>"`.
 5. Create and push a tag:

@@ -2,9 +2,13 @@
 
 [中文](#中文) | [English](#english)
 
+> 日期说明：本文日期均按 Asia/Shanghai（UTC+8）。v1.0.0 的发布前门禁在 2026-12-02 晚间运行，GitHub Release 于 2026-12-03 00:35 发布。
+
+> Date note: all dates in this document are Asia/Shanghai (UTC+8). The v1.0.0 pre-release gate ran on the evening of 2026-12-02, and the GitHub Release was published on 2026-12-03 at 00:35.
+
 ## 中文
 
-## 2026-12-02 Linux 1.0.0 发布门禁
+## 2026-12-02 Linux 1.0.0 发布前门禁
 
 ### 环境
 
@@ -122,7 +126,7 @@ Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
 
 ## English
 
-## 2026-12-02 Linux 1.0.0 release gate
+## 2026-12-02 Linux 1.0.0 pre-release gate
 
 ### Environment
 

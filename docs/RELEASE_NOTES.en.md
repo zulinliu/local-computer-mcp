@@ -2,7 +2,7 @@
 
 [中文](RELEASE_NOTES.md) | English
 
-## 1.0.0 - 2026-12-02
+## 1.0.0 - 2026-12-03
 
 The first stable release. Changes since 0.2.0:
 

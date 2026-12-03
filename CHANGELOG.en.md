@@ -2,7 +2,7 @@
 
 [中文](CHANGELOG.md) | English
 
-All notable changes are documented here. Formats follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
+All notable changes are documented here. Formats follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Dates are the Asia/Shanghai (UTC+8) release dates.
 
 ## [Unreleased]
 
@@ -15,7 +15,7 @@ All notable changes are documented here. Formats follow [Keep a Changelog](https
 
 - Dependabot is disabled; dependency updates are manually validated, changed, and committed by zulinliu.
 
-## [1.0.0] - 2026-12-02
+## [1.0.0] - 2026-12-03
 
 ### Added
 
