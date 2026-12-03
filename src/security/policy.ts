@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { AppError } from "../utils/errors.js";
 import { containsPath, expandHome, pathKey, splitRootReference } from "../utils/fsPaths.js";
+import { assertSafeShellEnv } from "../shell/envGuard.js";
 import type { AppConfig } from "../config/loader.js";
 import type { ResolvedRoot, Subject, ToolScope } from "../types.js";
 
@@ -72,9 +73,10 @@ export class SecurityPolicy {
   }
 
   private assertShellStart(subject: Subject, args: unknown): void {
-    const input = args as { cwd?: string };
+    const input = args as { cwd?: string; env?: Record<string, string> };
     if (typeof input.cwd !== "string") throw new AppError("PATH_INVALID", "shell cwd is required");
     this.assertSubjectPath(subject, input.cwd);
+    assertSafeShellEnv(input.env, { rejectNewlines: this.config.sandbox.enabled });
   }
 
   private assertCommandPolicy(args: unknown): void {

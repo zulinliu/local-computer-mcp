@@ -24,24 +24,34 @@ export function buildShellSpawnSpec(selection: ShellSelection, command: string):
   throw new AppError("SHELL_UNSUPPORTED", `Unsupported stable shell family: ${selection.family}`);
 }
 
-function quoteWindowsArgument(value: string): string {
-  if (value === "") return '""';
-  if (!/[\s"]/.test(value)) return value;
-  let escaped = "";
-  let backslashes = 0;
-  for (const character of value) {
-    if (character === "\\") {
-      backslashes += 1;
-      escaped += character;
-    } else if (character === '"') {
-      escaped += "\\".repeat(backslashes + 1) + '"';
-      backslashes = 0;
-    } else {
-      escaped += character;
-      backslashes = 0;
-    }
+export function quoteWindowsCmdArgument(value: string): string {
+  if (/[\0\r\n]/.test(value)) {
+    throw new AppError("COMMAND_POLICY_DENIED", "Windows batch arguments cannot contain NUL or newline characters");
   }
-  return `"${escaped}"`;
+  let crtQuoted: string;
+  if (value === "") {
+    crtQuoted = '""';
+  } else if (!/[\s"&|<>^()%!]/.test(value)) {
+    return value;
+  } else {
+    let escaped = "";
+    let backslashes = 0;
+    for (const character of value) {
+      if (character === "\\") {
+        backslashes += 1;
+        escaped += character;
+      } else if (character === '"') {
+        escaped += "\\".repeat(backslashes + 1) + '"';
+        backslashes = 0;
+      } else {
+        escaped += character;
+        backslashes = 0;
+      }
+    }
+    escaped += "\\".repeat(backslashes);
+    crtQuoted = `"${escaped}"`;
+  }
+  return crtQuoted.replace(/([()!^"<>&|%])/g, "^$1");
 }
 
 export function buildArgvSpawnSpec(executable: string, args: string[]): ShellSpawnSpec {
@@ -51,7 +61,7 @@ export function buildArgvSpawnSpec(executable: string, args: string[]): ShellSpa
   if (!resolved) throw new AppError("SHELL_NOT_FOUND", `Executable not found on PATH: ${executable}`);
   const extension = path.extname(resolved).toLowerCase();
   if (isWindows() && (extension === ".cmd" || extension === ".bat")) {
-    const commandLine = [resolved, ...args].map(quoteWindowsArgument).join(" ");
+    const commandLine = [resolved, ...args].map(quoteWindowsCmdArgument).join(" ");
     return {
       selection: { family: "cmd", executable: process.env.ComSpec || "cmd.exe", source: "argv-windows-script" },
       args: ["/d", "/s", "/c", commandLine],

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { errorMessage } from "../utils/errors.js";
+import { AppError, errorMessage } from "../utils/errors.js";
 import { failure, success } from "../utils/result.js";
 import type { SecurityPolicy } from "../security/policy.js";
 import type { ToolResultData } from "../types.js";
@@ -115,10 +115,14 @@ export function registerShellTools(
     },
     async (args) =>
       audited(context, "shell_read", args, async () => {
+        const cursor = args.cursor === undefined ? 0 : Number(args.cursor);
+        if (!Number.isSafeInteger(cursor) || cursor < 0) {
+          throw new AppError("PATH_INVALID", "cursor must be a non-negative integer byte offset");
+        }
         const result = await shellManager.read(
           args.sessionId,
           context.subject.id,
-          args.cursor ? Number(args.cursor) : 0,
+          cursor,
           args.maxLines ?? context.config.shell.readDefaultLines
         );
         return success(result, {

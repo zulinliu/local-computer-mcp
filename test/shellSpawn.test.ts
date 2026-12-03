@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildShellSpawnSpec } from "../src/shell/shellSpawn.js";
+import { buildShellSpawnSpec, quoteWindowsCmdArgument } from "../src/shell/shellSpawn.js";
 
 describe("shell spawn wrappers", () => {
   it("uses non-profile bash arguments", () => {
@@ -35,5 +35,14 @@ describe("shell spawn wrappers", () => {
     );
     expect(spec.args).toEqual(["/d", "/s", "/c", "chcp 65001>nul & echo hello"]);
     expect(spec.windowsVerbatimArguments).toBe(true);
+  });
+
+  it("escapes cmd.exe metacharacters and rejects newlines for Windows batch argv", () => {
+    expect(quoteWindowsCmdArgument("plain-arg")).toBe("plain-arg");
+    expect(quoteWindowsCmdArgument("foo&whoami")).toBe('^"foo^&whoami^"');
+    expect(quoteWindowsCmdArgument('a"&whoami')).toBe('^"a\\^"^&whoami^"');
+    expect(quoteWindowsCmdArgument("C:\\dir name\\")).toBe('^"C:\\dir name\\\\^"');
+    expect(quoteWindowsCmdArgument("%PATH%")).toBe('^"^%PATH^%^"');
+    expect(() => quoteWindowsCmdArgument("bad\nwhoami")).toThrow(/NUL or newline/);
   });
 });

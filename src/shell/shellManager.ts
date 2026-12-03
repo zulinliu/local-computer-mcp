@@ -7,7 +7,8 @@ import { resolveAccessPath } from "../fs/pathGuard.js";
 import { resolveShell } from "./shellResolver.js";
 import { buildArgvSpawnSpec, buildShellSpawnSpec } from "./shellSpawn.js";
 import type { AppConfig } from "../config/loader.js";
-import { buildSandboxSpec } from "./sandbox.js";
+import { buildSandboxSpec, formatSandboxEnvFile } from "./sandbox.js";
+import { assertSafeShellEnv } from "./envGuard.js";
 import type { SandboxMount, SandboxSpec, ShellSelection, ShellSpawnSpec } from "../types.js";
 
 export interface ShellSession {
@@ -34,6 +35,7 @@ interface InternalShellSession extends ShellSession {
   hardTimer?: NodeJS.Timeout;
   writeChain: Promise<void>;
   sandbox?: SandboxSpec;
+  finalized?: boolean;
 }
 
 export interface ShellStartInput {
@@ -122,6 +124,7 @@ export class ShellManager {
   }
 
   private async startSession(input: ShellStartInput): Promise<ShellSession> {
+    assertSafeShellEnv(input.env);
     const access = await resolveAccessPath(this.config, input.cwd, { mode: "rw", mustExist: true });
     const info = await fs.stat(access.realPath);
     if (!info.isDirectory()) throw new AppError("PATH_INVALID", `Shell cwd is not a directory: ${access.realPath}`);
@@ -169,29 +172,87 @@ export class ShellManager {
     };
     this.active.set(id, session);
 
-    const sandboxSpec = this.config.sandbox.enabled
-      ? buildSandboxSpec(
-          this.config,
-          spec,
-          input.sandboxMounts ?? [],
-          access.realPath,
-          id,
-          input.env
-        )
-      : undefined;
-    const spawnExecutable = sandboxSpec?.executable ?? spec.selection.executable;
-    const spawnArgs = sandboxSpec?.args ?? spec.args;
-    const child = spawn(spawnExecutable, spawnArgs, {
-      cwd: access.realPath,
-      env: whitelistEnvironment(this.config, input.env),
-      stdio: ["pipe", "pipe", "pipe"],
-      detached: process.platform !== "win32",
-      windowsHide: true,
-      windowsVerbatimArguments: spec.windowsVerbatimArguments
-    });
+    let sandboxEnvFile: string | undefined;
+    const cleanupSandboxEnvFile = (): void => {
+      if (!sandboxEnvFile) return;
+      const target = sandboxEnvFile;
+      sandboxEnvFile = undefined;
+      void fs.unlink(target).catch(() => {});
+    };
+    let sandboxSpec: SandboxSpec | undefined;
+    let child: ChildProcess;
+    try {
+      if (this.config.sandbox.enabled && input.env && Object.keys(input.env).length > 0) {
+        sandboxEnvFile = path.join(this.config.stateDir, "shell", `${id}.env`);
+        await fs.writeFile(sandboxEnvFile, formatSandboxEnvFile(input.env), { mode: 0o600 });
+      }
+      sandboxSpec = this.config.sandbox.enabled
+        ? buildSandboxSpec(
+            this.config,
+            spec,
+            input.sandboxMounts ?? [],
+            access.realPath,
+            id,
+            input.env,
+            sandboxEnvFile
+          )
+        : undefined;
+      const spawnExecutable = sandboxSpec?.executable ?? spec.selection.executable;
+      const spawnArgs = sandboxSpec?.args ?? spec.args;
+      const spawnEnv = sandboxSpec
+        ? whitelistEnvironment(this.config)
+        : whitelistEnvironment(this.config, input.env);
+      child = spawn(spawnExecutable, spawnArgs, {
+        cwd: access.realPath,
+        env: spawnEnv,
+        stdio: ["pipe", "pipe", "pipe"],
+        detached: process.platform !== "win32",
+        windowsHide: true,
+        windowsVerbatimArguments: spec.windowsVerbatimArguments
+      });
+    } catch (error) {
+      cleanupSandboxEnvFile();
+      this.active.delete(id);
+      throw error;
+    }
     session.child = child;
     session.sandbox = sandboxSpec;
     session.pid = child.pid ?? null;
+
+    let resolveDone!: () => void;
+    const donePromise = new Promise<void>((resolve) => { resolveDone = resolve; });
+    const finalizeSession = async (code: number | null, signal: NodeJS.Signals | null, fallbackStatus: ShellSession["status"]): Promise<void> => {
+      if (session.finalized) return;
+      session.finalized = true;
+      cleanupSandboxEnvFile();
+      if (session.hardTimer) clearTimeout(session.hardTimer);
+      if (this.active.delete(id)) {
+        this.activeTotal -= 1;
+        const owned = this.activeByOwner.get(session.ownerId) ?? 0;
+        if (owned <= 1) this.activeByOwner.delete(session.ownerId);
+        else this.activeByOwner.set(session.ownerId, owned - 1);
+      }
+      if (session.status === "running") session.status = fallbackStatus;
+      session.exitCode = code;
+      session.signal = signal;
+      session.endedAt = Date.now();
+      const completedSession: InternalShellSession = {
+        ...session,
+        child: undefined,
+        hardTimer: undefined,
+        writeChain: Promise.resolve()
+      };
+      this.completed.set(id, completedSession);
+      await session.writeChain;
+      completedSession.spoolBytes = session.spoolBytes;
+      completedSession.warnings = [...session.warnings];
+      while (this.completed.size > this.config.shell.maxCompletedHistory) {
+        const oldest = this.completed.keys().next().value;
+        if (!oldest) break;
+        this.completed.delete(oldest);
+      }
+      resolveDone();
+    };
 
     child.stdout?.setEncoding("utf8");
     child.stderr?.setEncoding("utf8");
@@ -200,47 +261,28 @@ export class ShellManager {
     child.on("error", (error) => {
       session.status = "error";
       session.warnings.push(error.message);
-      void this.appendOutput(session, "system", `${error.message}\n`);
+      void this.appendOutput(session, "system", `${error.message}\n`).finally(() => {
+        void finalizeSession(null, null, "error");
+      });
     });
-    child.on("close", async (code, signal) => {
-      await session.writeChain;
-      if (session.hardTimer) clearTimeout(session.hardTimer);
-      if (session.status === "running") session.status = "completed";
-      session.exitCode = code;
-      session.signal = signal;
-      session.endedAt = Date.now();
-      this.active.delete(id);
-      this.activeTotal -= 1;
-      const owned = this.activeByOwner.get(session.ownerId) ?? 0;
-      if (owned <= 1) this.activeByOwner.delete(session.ownerId);
-      else this.activeByOwner.set(session.ownerId, owned - 1);
-      const completedSession: InternalShellSession = {
-        ...session,
-        child: undefined,
-        hardTimer: undefined,
-        writeChain: Promise.resolve()
-      };
-      this.completed.set(id, completedSession);
-      while (this.completed.size > this.config.shell.maxCompletedHistory) {
-        const oldest = this.completed.keys().next().value;
-        if (!oldest) break;
-        this.completed.delete(oldest);
-      }
+    child.on("close", (code, signal) => {
+      void finalizeSession(code, signal, "completed");
     });
 
     const hardTimeoutMs = Math.min(input.hardTimeoutMs ?? this.config.shell.hardTimeoutMs, this.config.shell.maxHardTimeoutMs);
-    if (!input.background && hardTimeoutMs > 0) {
+    if (hardTimeoutMs > 0) {
       session.hardTimer = setTimeout(() => {
         session.status = "timeout";
         session.warnings.push("Process reached hardTimeoutMs and was terminated");
         void this.killSession(id, "SIGTERM");
       }, hardTimeoutMs);
+      session.hardTimer.unref?.();
     }
 
     if (!input.background) {
       const waitMs = Math.min(input.callWaitTimeoutMs ?? this.config.shell.callWaitTimeoutMs, 50_000);
       await Promise.race([
-        new Promise<void>((resolve) => child.once("close", resolve)),
+        donePromise,
         new Promise<void>((resolve) => setTimeout(resolve, waitMs))
       ]);
     }
@@ -280,7 +322,7 @@ export class ShellManager {
     try {
       if (session.sandbox) {
         await this.runHelper(
-          session.sandbox.provider,
+          session.sandbox.executable,
           ["kill", "--signal", String(signal), session.sandbox.containerName]
         );
         if (signal === "SIGTERM") {
@@ -293,7 +335,7 @@ export class ShellManager {
           });
           if (!exited && session.status === "running") {
             await this.runHelper(
-              session.sandbox.provider,
+              session.sandbox.executable,
               ["kill", "--signal", "SIGKILL", session.sandbox.containerName]
             );
           }
@@ -372,25 +414,40 @@ export class ShellManager {
     maxLines = this.config.shell.readDefaultLines
   ): Promise<{ session: ShellSession; events: SpawnEvent[]; nextCursor: string | null; truncated: boolean }> {
     const session = this.internal(sessionId, ownerId);
-    const offset = Math.max(0, cursor);
-    const bytesToRead = Math.min(session.spoolBytes - offset, 4 * 1024 * 1024);
-    if (bytesToRead <= 0) {
+    if (!Number.isSafeInteger(cursor) || cursor < 0) {
+      throw new AppError("PATH_INVALID", "cursor must be a non-negative integer byte offset");
+    }
+    const offset = cursor;
+    const remaining = session.spoolBytes - offset;
+    if (remaining <= 0) {
       return { session: this.publicSession(session), events: [], nextCursor: null, truncated: false };
     }
     const handle = await fs.open(session.spoolPath, "r");
     try {
-      const buffer = Buffer.alloc(Math.min(bytesToRead, 2 * 1024 * 1024));
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
-      const text = buffer.subarray(0, bytesRead).toString("utf8");
-      const lines = text.split(/\r?\n/).filter(Boolean).slice(0, maxLines);
-      const events = lines.map((line) => JSON.parse(line) as SpawnEvent);
-      const consumed = lines.reduce((sum, line) => sum + Buffer.byteLength(line + "\n"), 0);
+      const maxChunkCap = Math.min(remaining, Math.max(this.config.shell.outputCallLimitBytes, 8 * 1024 * 1024));
+      let chunkSize = Math.min(remaining, Math.max(1, this.config.shell.outputCallLimitBytes));
+      let slice = Buffer.alloc(0);
+      let lastNewline = -1;
+      while (true) {
+        const buffer = Buffer.alloc(chunkSize);
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
+        slice = buffer.subarray(0, bytesRead);
+        lastNewline = slice.lastIndexOf(0x0a);
+        if (lastNewline >= 0 || chunkSize >= maxChunkCap || bytesRead < chunkSize) break;
+        chunkSize = Math.min(maxChunkCap, chunkSize * 2);
+      }
+      const completeBytes = lastNewline >= 0 ? slice.subarray(0, lastNewline + 1) : slice;
+      const rawLines = completeBytes.toString("utf8").split("\n");
+      if (rawLines.at(-1) === "") rawLines.pop();
+      const selected = rawLines.filter(Boolean).slice(0, maxLines);
+      const events = selected.map((line) => JSON.parse(line) as SpawnEvent);
+      const consumed = selected.reduce((sum, line) => sum + Buffer.byteLength(`${line}\n`, "utf8"), 0);
       const nextCursor = offset + consumed;
       return {
         session: this.publicSession(session),
         events,
         nextCursor: nextCursor < session.spoolBytes ? String(nextCursor) : null,
-        truncated: lines.length >= maxLines || nextCursor < session.spoolBytes
+        truncated: nextCursor < session.spoolBytes
       };
     } finally {
       await handle.close();
@@ -458,11 +515,12 @@ export class ShellManager {
   }
 
   private publicSession(session: InternalShellSession): ShellSession {
-    const { child: _child, hardTimer: _hardTimer, writeChain: _writeChain, sandbox: _sandbox, ...rest } = session;
+    const { child: _child, hardTimer: _hardTimer, writeChain: _writeChain, sandbox: _sandbox, finalized: _finalized, ...rest } = session;
     void _child;
     void _hardTimer;
     void _writeChain;
     void _sandbox;
+    void _finalized;
     return { ...rest, warnings: [...rest.warnings].slice(-50) };
   }
 }
