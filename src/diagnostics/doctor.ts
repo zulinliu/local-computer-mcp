@@ -104,7 +104,7 @@ export async function runDoctor(config: AppConfig): Promise<DoctorReport> {
         metadata &&
         typeof metadata.authorization_endpoint === "string" &&
         typeof metadata.token_endpoint === "string" &&
-        typeof metadata.registration_endpoint === "string"
+        (!config.auth.oauth.allowDynamicRegistration || typeof metadata.registration_endpoint === "string")
       );
       checks.push({
         name: "oauth",

@@ -25,7 +25,6 @@ import type { AppConfig } from "../config/loader.js";
 import type { Subject, ToolScope } from "../types.js";
 
 type RegisteredClient = OAuthClientInformationFull & {
-
   scopes?: string[];
   roots?: string[];
 };
@@ -52,17 +51,33 @@ interface StoredToken {
   resource?: URL;
 }
 
-const authorizationCodeTtlMs = 10 * 60 * 1000;
+const authorizationCodeTtlSeconds = 10 * 60;
+const consentTtlSeconds = 5 * 60;
+const maxPendingConsents = 64;
+const maxConsentAttempts = 3;
 
 interface PendingConsent {
   consentId: string;
-  clientId: string;
-  code: string;
-  redirectUri: string;
+  csrfToken: string;
+  approvalCode: string;
+  attempts: number;
+  authorization: StoredAuthorization;
   state?: string;
-  scopes: ToolScope[];
-  roots: string[];
   expiresAt: number;
+}
+
+export interface ConsentDecisionInput {
+  consentId: string;
+  decision: string;
+  csrfToken: string;
+  approvalCode?: string;
+}
+
+export interface ConsentCodeEvent {
+  consentId: string;
+  clientId: string;
+  clientName: string;
+  approvalCode: string;
 }
 
 function timingSafeStringCompare(left: string, right: string): boolean {
@@ -88,7 +103,7 @@ export function normalizeScopes(requested: string[], allowed: ToolScope[]): Tool
   return [...new Set(requested as ToolScope[])];
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -101,29 +116,51 @@ function clientId(client: OAuthClientInformationFull): string {
   return client.client_id;
 }
 
+function stripClientSecret(record: Record<string, unknown>): RegisteredClient {
+  const { client_secret: _secret, ...rest } = record;
+  void _secret;
+  return rest as RegisteredClient;
+}
+
 export class LocalClientsStore implements OAuthRegisteredClientsStore {
   readonly #file: string;
   readonly #allowedRedirectUris: string[];
+  readonly #allowDynamicRegistration: boolean;
   readonly #clients = new Map<string, RegisteredClient>();
   readonly #secrets = new Map<string, string>();
   #lastLoadedAt = 0;
 
-  constructor(file: string, allowedRedirectUris: string[]) {
+  registerClient?: (
+    client: Omit<OAuthClientInformationFull, "client_id" | "client_id_issued_at">
+  ) => Promise<OAuthClientInformationFull>;
+
+  constructor(
+    file: string,
+    allowedRedirectUris: string[],
+    options?: { allowDynamicRegistration?: boolean }
+  ) {
     this.#file = file;
     this.#allowedRedirectUris = [...new Set(allowedRedirectUris)];
+    this.#allowDynamicRegistration = options?.allowDynamicRegistration ?? false;
+    if (this.#allowDynamicRegistration) {
+      this.registerClient = (client) => this.#registerDynamicClient(client);
+    }
     if (existsSync(this.#file)) {
       const parsed: unknown = JSON.parse(readFileSync(this.#file, "utf8"));
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         throw new Error(`OAuth client store must contain a JSON object: ${this.#file}`);
       }
       for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
-        const client = value as RegisteredClient;
-        if (!client || typeof client.client_id !== "string" || client.client_id !== id) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
           throw new Error(`Invalid OAuth client record in store: ${id}`);
         }
-        this.#clients.set(id, client);
-        const secret = (value as Record<string, unknown>).client_secret;
-        if (typeof secret === "string") this.#secrets.set(id, secret);
+        const record = value as Record<string, unknown>;
+        if (typeof record.client_id !== "string" || record.client_id !== id) {
+          throw new Error(`Invalid OAuth client record in store: ${id}`);
+        }
+        this.#clients.set(id, stripClientSecret(record));
+        const secret = record.client_secret;
+        if (typeof secret === "string" && secret.length > 0) this.#secrets.set(id, secret);
       }
     }
     this.#lastLoadedAt = existsSync(this.#file) ? statSync(this.#file).mtimeMs : 0;
@@ -152,9 +189,15 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     return { client_id: id, client_secret: secret };
   }
 
-  async registerClient(
+  async #registerDynamicClient(
     client: Omit<OAuthClientInformationFull, "client_id" | "client_id_issued_at">
   ): Promise<OAuthClientInformationFull> {
+    if (!this.#allowDynamicRegistration) {
+      throw new InvalidRequestError("Dynamic client registration is disabled");
+    }
+    if (!Array.isArray(client.redirect_uris) || client.redirect_uris.length === 0) {
+      throw new InvalidRequestError("Client must register at least one redirect_uri");
+    }
     const accepted = client.redirect_uris.every((redirectUri: string) =>
       this.#allowedRedirectUris.includes(redirectUri)
     );
@@ -163,20 +206,29 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     }
     const id = randomUUID();
     const issuedAt = Math.floor(Date.now() / 1000);
-    const clientSecret = randomBytes(32).toString("base64url");
-    this.#secrets.set(id, clientSecret);
     const registered: RegisteredClient = {
-      redirect_uris: client.redirect_uris ?? [],
-      token_endpoint_auth_method: "client_secret_post",
-      grant_types: ["client_credentials"],
-      response_types: [],
+      redirect_uris: [...client.redirect_uris],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
       client_name: client.client_name ?? "mcp-client",
       client_id: id,
       client_id_issued_at: issuedAt
     };
     this.#clients.set(id, registered);
     this.#save();
-    return { redirect_uris: registered.redirect_uris, client_id: id, client_secret: clientSecret };
+    return { ...registered };
+  }
+
+  canUseClientCredentials(clientIdValue: string): boolean {
+    this.#reloadIfChanged();
+    const client = this.#clients.get(clientIdValue);
+    if (!client) return false;
+    if (client.token_endpoint_auth_method === "none") return false;
+    if (!Array.isArray(client.grant_types) || !client.grant_types.includes("client_credentials")) {
+      return false;
+    }
+    return this.#secrets.has(clientIdValue);
   }
 
   verifyClientSecret(clientIdValue: string, candidateSecret: string): boolean {
@@ -191,16 +243,10 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
   #save(): void {
     const records: Record<string, unknown> = {};
     for (const [id, client] of this.#clients) {
-      records[id] = { ...client, client_secret: this.#secrets.get(id) ?? "" };
+      const secret = this.#secrets.get(id);
+      records[id] = secret ? { ...client, client_secret: secret } : { ...client };
     }
-    const temporary = `${this.#file}.${randomUUID()}.tmp`;
-    const descriptor = openSync(temporary, "wx", 0o600);
-    try {
-      writeSync(descriptor, JSON.stringify(records, null, 2));
-    } finally {
-      closeSync(descriptor);
-    }
-    renameSync(temporary, this.#file);
+    writeJsonAtomic(this.#file, records);
     this.#lastLoadedAt = statSync(this.#file).mtimeMs;
   }
 
@@ -209,15 +255,21 @@ export class LocalClientsStore implements OAuthRegisteredClientsStore {
     const currentMtime = statSync(this.#file).mtimeMs;
     if (currentMtime <= this.#lastLoadedAt) return;
     this.#lastLoadedAt = currentMtime;
-    const parsed: unknown = JSON.parse(readFileSync(this.#file, "utf8"));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(this.#file, "utf8"));
+    } catch {
+      return;
+    }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
     for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
-      const client = value as RegisteredClient;
-      if (!client || typeof client.client_id !== "string") continue;
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const record = value as Record<string, unknown>;
+      if (typeof record.client_id !== "string") continue;
       if (!this.#clients.has(id)) {
-        this.#clients.set(id, client);
-        const secret = (value as Record<string, unknown>).client_secret;
-        if (typeof secret === "string") this.#secrets.set(id, secret);
+        this.#clients.set(id, stripClientSecret(record));
+        const secret = record.client_secret;
+        if (typeof secret === "string" && secret.length > 0) this.#secrets.set(id, secret);
       }
     }
   }
@@ -231,32 +283,57 @@ export class LocalOAuthProvider implements OAuthServerProvider {
   readonly #tokens = new Map<string, StoredToken>();
   readonly #pendingConsents = new Map<string, PendingConsent>();
   readonly #tokenStoreFile: string;
+  readonly #now: () => number;
+  readonly #onConsentCode: (event: ConsentCodeEvent) => void;
 
-  constructor(config: AppConfig, oauth: OAuthConfig, clientsStore?: LocalClientsStore, now: () => number = Date.now) {
+  constructor(
+    config: AppConfig,
+    oauth: OAuthConfig,
+    clientsStore?: LocalClientsStore,
+    now: () => number = Date.now,
+    onConsentCode?: (event: ConsentCodeEvent) => void
+  ) {
     this.#config = config;
     this.#oauth = oauth;
     this.clientsStore = clientsStore ?? new LocalClientsStore(
       oauth.clientStoreFile,
-      oauth.allowedRedirectUris
+      oauth.allowedRedirectUris,
+      { allowDynamicRegistration: oauth.allowDynamicRegistration }
     );
     this.#now = now;
     this.#tokenStoreFile = oauth.tokenStoreFile;
+    this.#onConsentCode = onConsentCode ?? ((event) => {
+      process.stderr.write(
+        `local-computer-mcp OAuth approval code for ${event.clientName} (consent ${event.consentId}): ${event.approvalCode}\n`
+      );
+    });
     this.#loadTokens();
   }
 
-  #now: () => number;
-
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: Response): Promise<void> {
     const registered = await this.#registeredClient(client);
+    if (Array.isArray(registered.grant_types) && !registered.grant_types.includes("authorization_code")) {
+      throw new InvalidRequestError("Client is not authorized for authorization_code grant");
+    }
     const allowedScopes = this.#allowedScopes(registered);
     const scopes = normalizeScopes(
       params.scopes && params.scopes.length > 0 ? params.scopes : this.#oauth.defaultScopes ?? [],
       allowedScopes
     );
-    const roots = this.#oauth.defaultRoots ?? this.#config.roots.map((root) => root.name);
+    const roots = this.#allowedRoots(registered);
     const nowSeconds = Math.floor(this.#now() / 1000);
+    this.#prunePendingConsents(nowSeconds);
+    while (this.#pendingConsents.size >= maxPendingConsents) {
+      const oldest = this.#pendingConsents.keys().next().value;
+      if (!oldest) break;
+      this.#pendingConsents.delete(oldest);
+    }
+
     const code = randomBytes(32).toString("base64url");
-    this.#authorizations.set(code, {
+    const consentId = randomUUID();
+    const csrfToken = randomBytes(16).toString("hex");
+    const approvalCode = randomBytes(12).toString("hex");
+    const authorization: StoredAuthorization = {
       clientId: clientId(client),
       code,
       codeChallenge: params.codeChallenge,
@@ -264,44 +341,76 @@ export class LocalOAuthProvider implements OAuthServerProvider {
       resource: params.resource,
       scopes,
       roots,
-      expiresAt: nowSeconds + Math.floor(authorizationCodeTtlMs / 1000)
-    });
+      expiresAt: nowSeconds + authorizationCodeTtlSeconds
+    };
 
-    const consentId = randomUUID();
     this.#pendingConsents.set(consentId, {
       consentId,
-      clientId: clientId(client),
-      code,
-      redirectUri: params.redirectUri,
+      csrfToken,
+      approvalCode,
+      attempts: 0,
+      authorization,
       state: params.state,
-      scopes,
-      roots,
-      expiresAt: nowSeconds + 600
+      expiresAt: nowSeconds + consentTtlSeconds
     });
-    const action = `/authorize/consent?consent_id=${encodeURIComponent(consentId)}&decision=approve`;
-    const denyAction = `/authorize/consent?consent_id=${encodeURIComponent(consentId)}&decision=deny`;
+
+    const clientName = client.client_name ?? clientId(client);
+    this.#onConsentCode({
+      consentId,
+      clientId: clientId(client),
+      clientName,
+      approvalCode
+    });
+
     const scopeItems = scopes.map((scope) => `<li><code>${escapeHtml(scope)}</code></li>`).join("");
     const rootItems = roots.map((root) => `<li><code>${escapeHtml(root)}</code></li>`).join("");
+    res.setHeader?.("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    res.setHeader?.("X-Frame-Options", "DENY");
+    res.setHeader?.("Cache-Control", "no-store");
     res.status(200).type("html").send(`<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Authorize MCP client</title><style>body{font:16px system-ui;max-width:42rem;margin:8vh auto;padding:0 1rem}section{border:1px solid #ccc;border-radius:8px;padding:1.5rem}ul{padding-left:1.25rem}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem;cursor:pointer}.approve{background:#0b7a3e;color:white;border:0}.deny{background:#b42318;color:white;border:0}code{background:#f4f4f4;padding:.1rem .25rem}</style></head>
-<body><section><h1>Authorize MCP client</h1><p><strong>${escapeHtml(client.client_name ?? clientId(client))}</strong> requests access to this MCP server.</p><h2>Scopes</h2><ul>${scopeItems}</ul><h2>Roots</h2><ul>${rootItems}</ul><form method="post" action="${escapeHtml(action)}"><button class="approve" type="submit">Approve</button></form><form method="post" action="${escapeHtml(denyAction)}"><button class="deny" type="submit">Deny</button></form></section></body></html>`);
+<head><meta charset="utf-8"><title>Authorize MCP client</title><style>body{font:16px system-ui;max-width:42rem;margin:8vh auto;padding:0 1rem}section{border:1px solid #ccc;border-radius:8px;padding:1.5rem}ul{padding-left:1.25rem}label{display:block;margin:1rem 0 .25rem;font-weight:600}input[type=password]{width:100%;box-sizing:border-box;font:inherit;padding:.5rem;margin-bottom:1rem}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem;cursor:pointer}.approve{background:#0b7a3e;color:white;border:0}.deny{background:#b42318;color:white;border:0}code{background:#f4f4f4;padding:.1rem .25rem}</style></head>
+<body><section><h1>Authorize MCP client</h1><p><strong>${escapeHtml(clientName)}</strong> requests access to this MCP server.</p><h2>Scopes</h2><ul>${scopeItems}</ul><h2>Roots</h2><ul>${rootItems}</ul><p>Enter the one-time approval code printed in the local server terminal${this.#oauth.consentSecret ? " or the configured operator consent secret" : ""}.</p><form method="post" action="/authorize/consent"><input type="hidden" name="consent_id" value="${escapeHtml(consentId)}"><input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}"><label for="approval_code">Operator approval code</label><input id="approval_code" name="approval_code" type="password" autocomplete="one-time-code" required><button class="approve" type="submit" name="decision" value="approve">Approve</button><button class="deny" type="submit" name="decision" value="deny" formnovalidate>Deny</button></form></section></body></html>`);
   }
 
-  handleConsent(consentId: string, decision: string, res: Response): void {
-    const pending = this.#pendingConsents.get(consentId);
-    this.#pendingConsents.delete(consentId);
-    if (!pending || pending.expiresAt < Math.floor(this.#now() / 1000)) {
+  handleConsent(input: ConsentDecisionInput, res: Response): void {
+    const nowSeconds = Math.floor(this.#now() / 1000);
+    this.#prunePendingConsents(nowSeconds);
+    const pending = this.#pendingConsents.get(input.consentId);
+    if (!pending || pending.expiresAt < nowSeconds) {
+      this.#pendingConsents.delete(input.consentId);
       throw new InvalidRequestError("Consent request is invalid or expired");
     }
-    if (decision === "deny") {
+    if (!input.csrfToken || !timingSafeStringCompare(input.csrfToken, pending.csrfToken)) {
+      this.#recordFailedConsentAttempt(pending);
+      throw new InvalidRequestError("Invalid consent CSRF token");
+    }
+    if (input.decision === "deny") {
+      this.#pendingConsents.delete(input.consentId);
       throw new AccessDeniedError("Authorization was denied by the user");
     }
-    if (decision !== "approve") {
+    if (input.decision !== "approve") {
       throw new InvalidRequestError("Invalid consent decision");
     }
-    this.#redirectAuthorizationResponse(res, pending.redirectUri, {
-      code: pending.code,
+    const provided = (input.approvalCode ?? "").trim();
+    const matchesOneTime = provided.length > 0 && timingSafeStringCompare(provided, pending.approvalCode);
+    const matchesConfigured = Boolean(
+      this.#oauth.consentSecret &&
+      provided.length > 0 &&
+      timingSafeStringCompare(provided, this.#oauth.consentSecret)
+    );
+    if (!matchesOneTime && !matchesConfigured) {
+      this.#recordFailedConsentAttempt(pending);
+      throw new AccessDeniedError("Invalid operator approval code");
+    }
+    this.#pendingConsents.delete(input.consentId);
+    const authorization: StoredAuthorization = {
+      ...pending.authorization,
+      expiresAt: nowSeconds + authorizationCodeTtlSeconds
+    };
+    this.#authorizations.set(authorization.code, authorization);
+    this.#redirectAuthorizationResponse(res, authorization.redirectUri, {
+      code: authorization.code,
       state: pending.state
     });
   }
@@ -417,11 +526,33 @@ export class LocalOAuthProvider implements OAuthServerProvider {
 
   #allowedScopes(client: RegisteredClient): ToolScope[] {
     const configured = this.#oauth.defaultScopes ?? this.#config.security.defaultScopes;
-    const clientScopes = client.scopes ?? [];
+    const clientScopes = Array.isArray(client.scopes) ? client.scopes : [];
     const selected = clientScopes.length > 0
       ? configured.filter((scope) => clientScopes.includes(scope))
       : configured;
     return [...new Set(selected)];
+  }
+
+  #allowedRoots(client: RegisteredClient): string[] {
+    const configured = this.#oauth.defaultRoots ?? this.#config.roots.map((root) => root.name);
+    const clientRoots = Array.isArray(client.roots) ? client.roots : [];
+    const selected = clientRoots.length > 0
+      ? configured.filter((root) => clientRoots.includes(root))
+      : configured;
+    return [...new Set(selected)];
+  }
+
+  #prunePendingConsents(nowSeconds: number): void {
+    for (const [id, pending] of this.#pendingConsents) {
+      if (pending.expiresAt < nowSeconds) this.#pendingConsents.delete(id);
+    }
+  }
+
+  #recordFailedConsentAttempt(pending: PendingConsent): void {
+    pending.attempts += 1;
+    if (pending.attempts >= maxConsentAttempts) {
+      this.#pendingConsents.delete(pending.consentId);
+    }
   }
 
   async #authorizationFor(client: OAuthClientInformationFull, code: string): Promise<StoredAuthorization> {
@@ -462,11 +593,16 @@ export class LocalOAuthProvider implements OAuthServerProvider {
     };
   }
 
-  issueClientCredentialsTokens(clientIdValue: string, client: Record<string, unknown>): OAuthTokens {
-    const scopes = client.scopes as ToolScope[] | undefined
-      ?? this.#oauth.defaultScopes as ToolScope[]
-      ?? this.#config.security.defaultScopes as ToolScope[];
-    const roots = this.#oauth.defaultRoots ?? this.#config.roots.map((root) => root.name);
+  issueClientCredentialsTokens(clientIdValue: string, client: RegisteredClient): OAuthTokens {
+    if (
+      client.token_endpoint_auth_method === "none" ||
+      !Array.isArray(client.grant_types) ||
+      !client.grant_types.includes("client_credentials")
+    ) {
+      throw new InvalidRequestError("Client is not authorized for client_credentials grant");
+    }
+    const scopes = this.#allowedScopes(client);
+    const roots = this.#allowedRoots(client);
     const nowSeconds = Math.floor(this.#now() / 1000);
     const accessToken = randomBytes(32).toString("base64url");
     const stored: StoredToken = {

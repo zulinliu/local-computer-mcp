@@ -42,6 +42,8 @@ export const oauthConfigSchema = z.object({
   accessTokenTtlSeconds: positiveInt.default(3600),
   refreshTokenTtlSeconds: positiveInt.default(604800),
   allowedRedirectUris: z.array(z.string().url()).min(1),
+  allowDynamicRegistration: z.boolean().default(false),
+  consentSecret: z.string().min(16).optional(),
   defaultScopes: z.array(scopeSchema).optional(),
   defaultRoots: z.array(z.string()).optional(),
   clientStoreFile: z.string().default("./oauth-clients.json"),
@@ -68,9 +70,14 @@ export const configSchema = z.object({
       names.add(root.name);
     }
   }),
+  http: z
+    .object({
+      allowedHosts: z.array(z.string().min(1)).default([])
+    })
+    .prefault({}),
   fs: z
     .object({
-      readResponseLimitBytes: nonNegativeInt.default(1024 * 1024),
+      readResponseLimitBytes: positiveInt.default(1024 * 1024),
       readMaxFileSizeBytes: positiveInt.default(100 * 1024 * 1024),
       writeRequestLimitBytes: positiveInt.default(5 * 1024 * 1024)
     })

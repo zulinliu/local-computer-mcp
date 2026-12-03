@@ -6,18 +6,25 @@ import express from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
+import { hostHeaderValidation } from "@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js";
 import {
   createOAuthMetadata,
   getOAuthProtectedResourceMetadataUrl,
   mcpAuthMetadataRouter,
   mcpAuthRouter
 } from "@modelcontextprotocol/sdk/server/auth/router.js";
+import { AccessDeniedError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import { AuditLogger } from "./audit/auditLogger.js";
 import { registerFilesystemTools, type ServerContext } from "./fs/fsTools.js";
 import { authenticateHttpRequest, matchConfiguredBearer, localSubject } from "./security/auth.js";
-import { LocalClientsStore, LocalOAuthProvider, OAuthCompositeVerifier, subjectFromAuthInfo } from "./security/oauthProvider.js";
+import {
+  LocalClientsStore,
+  LocalOAuthProvider,
+  OAuthCompositeVerifier,
+  subjectFromAuthInfo,
+  type ConsentCodeEvent
+} from "./security/oauthProvider.js";
 import { SecurityPolicy, validateSecurityConfig } from "./security/policy.js";
 import { registerSearchTools } from "./search/searchTools.js";
 import { SearchManager } from "./search/searchManager.js";
@@ -82,25 +89,57 @@ interface AuthenticatedRequest extends Request {
   subject?: Subject;
 }
 
+function normalizeAllowedHost(host: string): string {
+  const trimmed = host.trim().toLowerCase();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("[")) {
+    const end = trimmed.indexOf("]");
+    return end > 0 ? trimmed.slice(0, end + 1) : trimmed;
+  }
+  if (trimmed.includes(":")) {
+    const first = trimmed.indexOf(":");
+    const last = trimmed.lastIndexOf(":");
+    return first === last ? trimmed.slice(0, first) : `[${trimmed}]`;
+  }
+  return trimmed;
+}
+
 export async function runHttpServer(
   config: AppConfig,
   managers: Managers,
-  options: { host: string; port: number }
-): Promise<{ port: number; close: () => Promise<void>; closed: Promise<void> }> {
+  options: { host: string; port: number; onConsentCode?: (event: ConsentCodeEvent) => void }
+): Promise<{ port: number; close: () => Promise<void>; closed: Promise<void>; addAllowedHost: (host: string) => void }> {
   const sessions = new Map<string, HttpServerSession>();
   const policy = new SecurityPolicy(config);
   validateSecurityConfig(config);
   const allowedHosts: string[] = [];
-  allowedHosts.push("127.0.0.1", "localhost");
+  const addAllowedHost = (host: string): void => {
+    const normalized = normalizeAllowedHost(host);
+    if (normalized && !allowedHosts.includes(normalized)) {
+      allowedHosts.push(normalized);
+    }
+  };
+  addAllowedHost("127.0.0.1");
+  addAllowedHost("localhost");
+  addAllowedHost("[::1]");
+  const isWildcardBind = options.host === "0.0.0.0" || options.host === "::";
+  if (!isWildcardBind) addAllowedHost(options.host);
+  for (const configuredHost of config.http.allowedHosts) {
+    addAllowedHost(configuredHost);
+  }
   if (config.auth.mode === "oauth" && config.auth.oauth?.issuerUrl) {
     try {
-      allowedHosts.push(new URL(config.auth.oauth.issuerUrl).hostname);
+      addAllowedHost(new URL(config.auth.oauth.issuerUrl).hostname);
     } catch {
       // issuer URL validation happens in config loader; ignore parse errors here
     }
   }
-  const app = createMcpExpressApp({ host: options.host, allowedHosts: allowedHosts.length > 0 ? allowedHosts : undefined });
+  const enforceHostValidation = !isWildcardBind || config.http.allowedHosts.length > 0;
+  const app = express();
   app.set("trust proxy", 1);
+  if (enforceHostValidation) {
+    app.use(hostHeaderValidation(allowedHosts));
+  }
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: false }));
 
@@ -130,22 +169,44 @@ export async function runHttpServer(
   if (config.auth.mode === "oauth") {
     const oauth = config.auth.oauth;
     if (!oauth) throw new Error("OAuth mode requires auth.oauth");
-    const provider = new LocalOAuthProvider(config, oauth);
+    const provider = new LocalOAuthProvider(config, oauth, undefined, Date.now, options.onConsentCode);
     app.post("/authorize/consent", express.urlencoded({ extended: false }), (request: Request, response: Response) => {
-      const consentId = typeof request.query.consent_id === "string" ? request.query.consent_id : "";
-      const decision = typeof request.query.decision === "string" ? request.query.decision : "";
+      response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+      response.setHeader("X-Frame-Options", "DENY");
+      response.setHeader("Cache-Control", "no-store");
+      if (Object.keys(request.query).length > 0) {
+        response.status(400).type("text/plain; charset=utf-8").send("Authorization failed: consent parameters must be submitted in POST body");
+        return;
+      }
+      const body = typeof request.body === "object" && request.body ? request.body as Record<string, unknown> : {};
+      const consentId = typeof body.consent_id === "string" ? body.consent_id : "";
+      const decision = typeof body.decision === "string" ? body.decision : "";
+      const csrfToken = typeof body.csrf_token === "string" ? body.csrf_token : "";
+      const approvalCode = typeof body.approval_code === "string" ? body.approval_code : "";
       try {
-        provider.handleConsent(consentId, decision, response);
+        provider.handleConsent({ consentId, decision, csrfToken, approvalCode }, response);
       } catch (error) {
-        response.status(400).type("html").send(`<p>Authorization failed: ${error instanceof Error ? error.message : "unknown error"}</p>`);
+        const status = error instanceof AccessDeniedError ? 403 : 400;
+        const message = error instanceof Error ? error.message : "unknown error";
+        response.status(status).type("text/plain; charset=utf-8").send(`Authorization failed: ${message}`);
       }
     });
+    if (!oauth.allowDynamicRegistration) {
+      app.all("/register", (_request: Request, response: Response) => {
+        response.setHeader("Cache-Control", "no-store");
+        response.status(403).json({
+          error: "invalid_client_metadata",
+          error_description: "Dynamic client registration is disabled"
+        });
+      });
+    }
     const issuerUrl = new URL(oauth.issuerUrl);
     const resourceServerUrl = new URL(oauth.issuerUrl);
     resourceServerUrl.pathname = "/mcp";
     const scopesSupported = oauth.defaultScopes ?? config.security.defaultScopes;
     app.use("/token", express.urlencoded({ extended: false }), async (request: Request, response: Response, next: NextFunction) => {
       if (request.method !== "POST" || request.body?.grant_type !== "client_credentials") { next(); return; }
+      response.setHeader("Cache-Control", "no-store");
       const clientId = typeof request.body?.client_id === "string" ? request.body.client_id : "";
       const clientSecret = typeof request.body?.client_secret === "string" ? request.body.client_secret : "";
       if (!clientId || !clientSecret) {
@@ -153,16 +214,24 @@ export async function runHttpServer(
         return;
       }
       const clientsStore = provider.clientsStore;
-      if (!(clientsStore instanceof LocalClientsStore) || !clientsStore.verifyClientSecret(clientId, clientSecret)) {
+      if (!(clientsStore instanceof LocalClientsStore)) {
         response.status(401).json({ error: "invalid_client", error_description: "Invalid client credentials" });
         return;
       }
       const client = await clientsStore.getClient(clientId);
       if (!client) {
-        response.status(401).json({ error: "invalid_client", error_description: "Unknown client" });
+        response.status(401).json({ error: "invalid_client", error_description: "Invalid client credentials" });
         return;
       }
-      const tokens = provider.issueClientCredentialsTokens(clientId, client as unknown as Record<string, unknown>);
+      if (!clientsStore.canUseClientCredentials(clientId)) {
+        response.status(400).json({ error: "unauthorized_client", error_description: "Client is not authorized for client_credentials grant" });
+        return;
+      }
+      if (!clientsStore.verifyClientSecret(clientId, clientSecret)) {
+        response.status(401).json({ error: "invalid_client", error_description: "Invalid client credentials" });
+        return;
+      }
+      const tokens = provider.issueClientCredentialsTokens(clientId, client);
       response.status(200).json(tokens);
     });
     app.use(mcpAuthMetadataRouter({
@@ -326,6 +395,7 @@ export async function runHttpServer(
   return {
     port: address.port,
     closed,
+    addAllowedHost,
     close: async () => {
       for (const session of sessions.values()) await session.transport.close().catch(() => {});
       await new Promise<void>((resolve, reject) => {

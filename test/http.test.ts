@@ -68,7 +68,8 @@ beforeEach(async () => {
   await mkdir(workspace, { recursive: true });
   await writeFile(path.join(workspace, "hello.txt"), "remote http works", "utf8");
   await writeFile(path.join(directory, "config.jsonc"), JSON.stringify({
-    roots: [{ name: "work", path: workspace, mode: "rw" }]
+    roots: [{ name: "work", path: workspace, mode: "rw" }],
+    http: { allowedHosts: ["mcp.example.com"] }
   }));
   const config = await loadConfig(path.join(directory, "config.jsonc"));
   const server = await runHttpServer(config, createManagers(config), { host: "127.0.0.1", port: 0 });
@@ -143,5 +144,35 @@ describe("Streamable HTTP transport", () => {
       params: {}
     });
     expect(result.status).toBe(400);
+  });
+
+  it("enforces http.allowedHosts and accepts JSON bodies larger than 100 KiB", async () => {
+    const blocked = await request("/healthz", "GET", { host: "evil.example.com" });
+    expect(blocked.status).toBe(403);
+
+    const allowed = await request("/healthz", "GET", { host: "mcp.example.com" });
+    expect(allowed.status).toBe(200);
+
+    const init = await request("/mcp", "POST", { host: "mcp.example.com" }, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "large-body-test", version: "0.0.0" }
+      }
+    });
+    expect(init.status).toBe(200);
+    const sessionId = Array.isArray(init.headers["mcp-session-id"]) ? init.headers["mcp-session-id"][0]! : init.headers["mcp-session-id"]!;
+    await rpc(sessionId, 2, "notifications/initialized");
+
+    const largeContent = "a".repeat(250 * 1024);
+    const writeRes = await rpc(sessionId, 3, "tools/call", {
+      name: "fs_write_file",
+      arguments: { path: path.join(directory, "workspace", "large.txt"), content: largeContent }
+    });
+    expect(writeRes.result.structuredContent.ok).toBe(true);
+    expect(writeRes.result.structuredContent.data.bytes).toBe(250 * 1024);
   });
 });
