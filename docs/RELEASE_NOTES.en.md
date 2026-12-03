@@ -21,7 +21,7 @@ The first stable release. Changes since 0.2.0:
 - DCR responses return `client_secret` for `client_credentials`.
 - `trust proxy` is set so Cloudflare Tunnel proxy headers work.
 - OAuth issuer hostnames can pass DNS rebinding validation.
-- The client store reloads automatically when its file changes.
+- The client store picks up newly added clients when its file changes; changes or revocation of an existing client still require a restart.
 
 ### Version
 

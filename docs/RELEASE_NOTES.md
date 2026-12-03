@@ -22,7 +22,7 @@
 - DCR 响应返回 `client_secret`，供 `client_credentials` 使用。
 - 设置 `trust proxy`，支持 Cloudflare Tunnel 代理头部。
 - OAuth issuer 主机名允许通过 DNS rebinding 验证。
-- client store 文件变更时自动重新加载。
+- client store 文件变更时自动吸收新增 client；已有 client 的修改或撤销仍需重启。
 
 ### 版本
 

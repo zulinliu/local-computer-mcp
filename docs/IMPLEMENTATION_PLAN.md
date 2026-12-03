@@ -234,6 +234,8 @@ Runtime validation completed for Docker on an isolated Linux NAS with Docker Eng
 
 Status: design complete in this snapshot. OAuth 2.1 authorization and client credentials were subsequently implemented and tested in 1.0.0.
 
+Later correction: Gemini Cloud MCP uses `client_credentials`; authorization code + PKCE remains available for browser-authorized clients.
+
 - add `"oauth"` to `auth.mode` enum with `auth.oauth` configuration section.
 - migrate HTTP server from raw `node:http` to SDK `createMcpExpressApp()`.
 - implement `LocalOAuthProvider` using SDK `OAuthServerProvider` interface.
@@ -247,4 +249,4 @@ Status: design complete in this snapshot. OAuth 2.1 authorization and client cre
 
 Target version: 0.2.0. This is a MINOR release for a backward-compatible new feature.
 
-Detailed design: see `docs/DESIGN.md` → "OAuth 2.1 设计方案（M8 规划）".
+Detailed design: see `docs/DESIGN.md` → "OAuth 2.1 设计方案（M8 规划快照）".

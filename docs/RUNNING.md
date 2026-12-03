@@ -7,7 +7,7 @@
 ## 构建与诊断
 
 ```bash
-npm install
+npm ci
 npm run build
 node dist/cli.js doctor
 node dist/cli.js config validate
@@ -153,7 +153,7 @@ POSIX 终止会向 detached process group 发送 `SIGTERM`，等待 `shell.killG
 ## Build and diagnose
 
 ```bash
-npm install
+npm ci
 npm run build
 node dist/cli.js doctor
 node dist/cli.js config validate

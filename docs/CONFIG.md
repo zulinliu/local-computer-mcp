@@ -191,11 +191,11 @@ Bearer subjects 可以内联定义，也可以从单独的 JSON token 文件加�
 }
 ```
 
-Token files 和 subject configuration 只在启动时加载一次。轮换 token 需要重启。
+静态 Bearer token file、subject configuration 和 OAuth token store 只在启动时加载一次；轮换这些凭证需要重启。`clientStoreFile` 会在查找 client 时自动吸收新增记录，但已有 client 的修改或撤销仍需重启。
 
 ### OAuth 2.1 授权
 
-`auth.mode: "oauth"` 启用 OAuth 2.1 授权码 + PKCE 流程，适用于 Gemini web、Cursor 等要求 OAuth 的 MCP 客户端。Bearer 静态 token 在 OAuth 模式下仍然生效（`tokenFile` 中的 token 与 OAuth 签发的 token 通过同一入口验证）：
+`auth.mode: "oauth"` 启用 OAuth 2.1：支持 authorization code + PKCE，也支持 `client_credentials`。Gemini 网页版 Cloud MCP 使用 `client_credentials`；需要浏览器授权的客户端使用 authorization code + PKCE。Bearer 静态 token 在 OAuth 模式下仍然生效（`tokenFile` 中的 token 与 OAuth 签发的 token 通过同一入口验证）：
 
 ```jsonc
 {
@@ -227,6 +227,8 @@ Token files 和 subject configuration 只在启动时加载一次。轮换 token
 | `defaultRoots` | 否 | OAuth 客户端默认可访问的 root names |
 | `clientStoreFile` | 否 | DCR 注册客户端持久化文件路径，默认 `./oauth-clients.json` |
 | `tokenStoreFile` | 否 | OAuth token 持久化文件路径，默认 `./oauth-tokens.json` |
+
+Gemini 的 `client_credentials` 响应只返回 access_token，不返回 refresh token；access token 过期后，Gemini 用保存的 Client ID/Secret 重新请求 `/token`。即使只使用 `client_credentials`，`allowedRedirectUris` 仍需满足 schema 的非空要求。
 
 `clientStoreFile` 和 `tokenStoreFile` 的父目录必须存在。文件以 JSON 格式存储（权限 0600），支持原子写入。
 
@@ -430,11 +432,11 @@ For Cloudflare Access, verify the team domain or explicit issuer, the Access app
 }
 ```
 
-Token files and subject configuration are loaded once at startup. Rotating a token requires restart.
+Static bearer token files, subject configuration, and the OAuth token store are loaded once at startup; rotating those credentials requires a restart. `clientStoreFile` picks up newly added client records on lookup, but changes or revocation of an existing client still require a restart.
 
 ### OAuth 2.1 authorization
 
-`auth.mode: "oauth"` enables the OAuth 2.1 authorization-code + PKCE flow for MCP clients that require OAuth, such as Gemini web and Cursor. Static Bearer tokens remain active in OAuth mode (tokens from `tokenFile` and OAuth-issued tokens are verified through the same entry point):
+`auth.mode: "oauth"` enables OAuth 2.1 with both authorization code + PKCE and `client_credentials`. Gemini web Cloud MCP uses `client_credentials`; browser-authorized clients use authorization code + PKCE. Static Bearer tokens remain active in OAuth mode (tokens from `tokenFile` and OAuth-issued tokens are verified through the same entry point):
 
 ```jsonc
 {
@@ -466,6 +468,8 @@ Token files and subject configuration are loaded once at startup. Rotating a tok
 | `defaultRoots` | No | Default accessible root names for OAuth clients |
 | `clientStoreFile` | No | DCR client persistence file path, default `./oauth-clients.json` |
 | `tokenStoreFile` | No | OAuth token persistence file path, default `./oauth-tokens.json` |
+
+Gemini's `client_credentials` response returns an access_token but no refresh token. When the access token expires, Gemini requests `/token` again with the saved Client ID/Secret. Even for a `client_credentials`-only deployment, `allowedRedirectUris` must still satisfy the schema's non-empty requirement.
 
 The parent directory of `clientStoreFile` and `tokenStoreFile` must exist. Files are stored as JSON (0600 permission) with atomic write support.
 

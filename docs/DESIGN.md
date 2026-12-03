@@ -311,9 +311,11 @@ Command policy 是在 shell/search session 启动时评估的应用层护栏。�
 
 ## OAuth 2.1 设计方案（M8 规划快照）
 
+> 后续修正：Gemini Cloud MCP 实测使用 `client_credentials`，不是浏览器授权码流程。Authorization code + PKCE 仍作为通用 OAuth 能力保留；当前配置以 `docs/CONFIG.md` 和 `docs/RUNNING.md` 为准。
+
 ### 背景
 
-0.1.0 仅支持 `none`（本地回环）和 `bearer`（静态 token）两种认证模式。Gemini web 端、Cursor 等现代 MCP 客户端在 "Cloud MCP" 模式下要求 OAuth 2.1 授权码 + PKCE 流程，包括 Dynamic Client Registration 和授权服务器元数据发现。静态 Bearer Token 无法满足这些客户端的协议要求。
+0.1.0 仅支持 `none`（本地回环）和 `bearer`（静态 token）两种认证模式。当时调研判断 Gemini web、Cursor 等现代 MCP 客户端在 "Cloud MCP" 模式下要求 OAuth 2.1 授权码 + PKCE 流程，包括 Dynamic Client Registration 和授权服务器元数据发现；后续实测 Gemini 使用 `client_credentials`，见本节开头更正。
 
 ### 调研结论
 
@@ -323,7 +325,7 @@ Command policy 是在 shell/search session 启动时评估的应用层护栏。�
 |------|---------------------|-------------------------------------|
 | 协议复杂度 | 低：静态字符串比对 | 中高：授权码、PKCE、DCR、元数据发现 |
 | 安全性 | 静态凭证永不过期，泄露后无法自动撤销 | access_token 短期有效（默认 1h），支持 revocation |
-| 客户端兼容性 | Claude Code、curl、任何 HTTP 客户端 | Gemini web、Cursor、Windsurf、VS Code Copilot |
+| 客户端兼容性 | Claude Code、curl、任何 HTTP 客户端 | 当时调研列出的 Gemini web、Cursor、Windsurf、VS Code Copilot；Gemini 后续实测为 `client_credentials` |
 | 运维成本 | 最低：配置文件写入 token 即可 | 中等：需要运行授权页面、管理客户端注册 |
 | 适用场景 | CLI 工具、脚本、CI/CD、单人快速调试 | 多客户端 web 应用、生产远程访问、需要审计 |
 
@@ -345,7 +347,7 @@ Command policy 是在 shell/search session 启动时评估的应用层护栏。�
 
 理由：
 1. Bearer Token 满足 CLI 脚本、CI/CD 和快速调试场景，运维成本最低。
-2. OAuth 2.1 是 MCP 规范推荐的标准认证方式，是 Gemini web 等客户端的唯一选项。
+2. 当时调研判断 OAuth 2.1 是 MCP 规范推荐的标准认证方式，也是 Gemini web 等客户端的唯一选项；后续实测 Gemini 使用 `client_credentials`。
 3. 两者共存时客户端可以按能力自动选择：支持 OAuth 的客户端走 OAuth 流程，仅支持 Bearer 的客户端继续使用静态 token。
 4. SDK 的 `requireBearerAuth` middleware 可以同时服务两种模式：OAuth 签发的 token 和静态配置的 token 都通过同一入口验证。
 
@@ -466,10 +468,10 @@ Bearer Token 和 OAuth 2.1 通过 Cloudflare Tunnel 发布远程时的隧道配�
 | server bind | 相同 | 相同 | `--host 127.0.0.1 --port 8787` |
 | risk gate | 相同 | 相同 | 非回环 bind 均需 `--allow-public-insecure-tunnel` |
 | `auth.oauth.issuerUrl` | 不需要 | **必须** | 必须设置为公网 HTTPS URL（如 `https://mcp.example.com`），SDK 强制校验 HTTPS |
-| `auth.oauth.allowedRedirectUris` | 不需要 | **必须** | 必须包含 Gemini 等客户端的 OAuth 回调地址 |
+| `auth.oauth.allowedRedirectUris` | 不需要 | **必须** | 授权码客户端必须包含回调地址；Gemini `client_credentials` 不走浏览器回调，但 schema 仍要求非空 |
 | CORS middleware | 不需要 | **需要** | 浏览器端客户端（Gemini web）会发送 OPTIONS preflight 请求 |
-| 浏览器交互 | 无 | **有** | 用户浏览器需访问 `/authorize` 页面批准授权，页面通过 tunnel 提供 |
-| Cookie | 不需要 | 可能需要 | 授权页面可能需要 session cookie 跟踪流程（`Secure` + `SameSite=Lax`） |
+| 浏览器交互 | 无 | 授权码客户端有；Gemini `client_credentials` 无 | 授权码客户端需访问 `/authorize` 页面批准授权，页面通过 tunnel 提供 |
+| Cookie | 不需要 | 仅授权码流程可能需要 | 授权页面可能需要 session cookie 跟踪流程（`Secure` + `SameSite=Lax`） |
 
 额外配置步骤（相对 Bearer Token）：
 
@@ -478,7 +480,7 @@ Bearer Token 和 OAuth 2.1 通过 Cloudflare Tunnel 发布远程时的隧道配�
 3. Express app 添加 CORS middleware（`cors` 包或手动 `OPTIONS` 处理），允许浏览器端客户端 preflight。
 4. 其余隧道配置（cloudflared ingress、DNS、端口映射）与 Bearer Token 完全相同，无需改动。
 
-关键点：OAuth 的 `/authorize` 页面通过同一个 tunnel 提供（`https://mcp.example.com/authorize`），用户浏览器直接访问该 URL，无需额外端口或服务。
+关键点：授权码流程的 `/authorize` 页面通过同一个 tunnel 提供（`https://mcp.example.com/authorize`），用户浏览器直接访问该 URL，无需额外端口或服务。
 
 ### 版本定义
 

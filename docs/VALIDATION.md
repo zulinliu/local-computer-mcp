@@ -19,9 +19,9 @@
 
 - `npm run release:check`（typecheck + build + test + `npm pack --dry-run`）通过。
 - `npm test` 通过：16 个测试文件，45 个用例，0 失败。
-- 覆盖范围与 0.1.0/0.2.0 的回归一致（stdio、回环 HTTP、工具面冻结清单、OAuth、沙箱冒烟）。
+- 覆盖范围与 0.1.0/0.2.0 的回归一致（stdio、回环 HTTP、工具面冻结清单、OAuth authorization code、`client_credentials`、沙箱冒烟）。
 
-本次为版本号对齐与文档/品牌资产变更，未改动运行时代码逻辑（`src/config/schema.ts` 的版本默认值除外）。
+本次 1.0.0 发布包含 OAuth `client_credentials`、Gemini 连接指南、品牌资产和版本对齐；不是仅文档变更。运行时变更由 OAuth/HTTP 测试覆盖。
 
 ## 2026-12-01 Linux 与 Claude Code smoke
 
@@ -84,11 +84,11 @@ Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
 
 临时 server 和 `cloudflared` 进程已停止。一次性 tunnel、test token、workspace 和 tunnel credentials file 在验证后删除。Cloudflare 的 `route dns` command 会创建但不删除临时 CNAME；它指向已删除的 tunnel，因此无法到达 origin。
 
-### 剩余运行时验证
+### 当时剩余的运行时验证（后续进展见下节）
 
 - 更长时间的 Cloudflare multi-edge disconnect/reconnect soak。
 - macOS 和 Windows remote runtime regression。
-- 在具有 container runtime 的主机上进行 Docker/Podman sandbox smoke。
+- Docker/Podman sandbox smoke（Docker 已在 2026-12-02 完成；Podman 仍待验证）。
 
 ## 2026-12-02 Linux Docker sandbox runtime smoke
 
@@ -137,9 +137,9 @@ Claude Code 使用带有 Authorization header 的临时 HTTP MCP definition。
 
 - `npm run release:check` (typecheck + build + test + `npm pack --dry-run`) passes.
 - `npm test` passes: 16 test files, 45 tests, 0 failures.
-- Coverage matches the 0.1.0/0.2.0 regression suite (stdio, loopback HTTP, frozen tool surface, OAuth, sandbox smoke).
+- Coverage matches the 0.1.0/0.2.0 regression suite (stdio, loopback HTTP, frozen tool surface, OAuth authorization code, `client_credentials`, sandbox smoke).
 
-This release changes version alignment plus docs and brand assets only; no runtime logic changed apart from the version default in `src/config/schema.ts`.
+This 1.0.0 release includes OAuth `client_credentials`, the Gemini setup guide, brand assets, and version alignment; it is not a docs-only release. Runtime changes are covered by OAuth/HTTP tests.
 
 ## 2026-12-01 Linux and Claude Code smoke
 
@@ -202,11 +202,11 @@ Verified:
 
 The temporary server and `cloudflared` processes were stopped. The one-off tunnel, test token, workspace, and tunnel credentials file were deleted after validation. Cloudflare's `route dns` command creates but does not delete the temporary CNAME; it points to the deleted tunnel and therefore cannot reach an origin.
 
-### Remaining runtime validation
+### Remaining runtime validation at that time (see the next section for updates)
 
 - Longer Cloudflare multi-edge disconnect/reconnect soak.
 - macOS and Windows remote runtime regression.
-- Docker/Podman sandbox smoke on a host with a container runtime.
+- Docker/Podman sandbox smoke (Docker completed on 2026-12-02; Podman remains pending).
 
 ## 2026-12-02 Linux Docker sandbox runtime smoke
 
