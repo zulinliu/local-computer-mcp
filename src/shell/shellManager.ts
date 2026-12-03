@@ -436,6 +436,13 @@ export class ShellManager {
     }
     const handle = await fs.open(session.spoolPath, "r");
     try {
+      if (offset > 0) {
+        const prev = Buffer.alloc(1);
+        const { bytesRead: prevRead } = await handle.read(prev, 0, 1, offset - 1);
+        if (prevRead !== 1 || prev[0] !== 0x0a) {
+          throw new AppError("PATH_INVALID", "cursor must align with a record boundary returned by nextCursor");
+        }
+      }
       const maxChunkCap = Math.min(remaining, Math.max(this.config.shell.outputCallLimitBytes, 8 * 1024 * 1024));
       let chunkSize = Math.min(remaining, Math.max(1, this.config.shell.outputCallLimitBytes));
       let slice = Buffer.alloc(0);
@@ -452,7 +459,13 @@ export class ShellManager {
       const rawLines = completeBytes.toString("utf8").split("\n");
       if (rawLines.at(-1) === "") rawLines.pop();
       const selected = rawLines.filter(Boolean).slice(0, maxLines);
-      const events = selected.map((line) => JSON.parse(line) as SpawnEvent);
+      const events = selected.map((line) => {
+        try {
+          return JSON.parse(line) as SpawnEvent;
+        } catch {
+          throw new AppError("PATH_INVALID", "cursor does not align with a valid record boundary; use nextCursor from the previous response");
+        }
+      });
       const consumed = selected.reduce((sum, line) => sum + Buffer.byteLength(`${line}\n`, "utf8"), 0);
       const nextCursor = offset + consumed;
       return {

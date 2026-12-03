@@ -294,6 +294,13 @@ export class SearchManager {
     const limit = Math.min(maxResults, this.config.search.maxResultsPerPage);
     const handle = await fs.open(session.resultPath, "r");
     try {
+      if (offset > 0) {
+        const prev = Buffer.alloc(1);
+        const { bytesRead: prevRead } = await handle.read(prev, 0, 1, offset - 1);
+        if (prevRead !== 1 || prev[0] !== 0x0a) {
+          throw new AppError("PATH_INVALID", "cursor must align with a record boundary returned by nextCursor");
+        }
+      }
       const maxChunkCap = Math.min(remaining, 8 * 1024 * 1024);
       let chunkSize = Math.min(remaining, 1024 * 1024);
       let slice = Buffer.alloc(0);
@@ -310,7 +317,13 @@ export class SearchManager {
       const rawLines = completeBytes.toString("utf8").split("\n");
       if (rawLines.at(-1) === "") rawLines.pop();
       const selected = rawLines.filter(Boolean).slice(0, limit);
-      const results = selected.map((line) => JSON.parse(line) as unknown);
+      const results = selected.map((line) => {
+        try {
+          return JSON.parse(line) as unknown;
+        } catch {
+          throw new AppError("PATH_INVALID", "cursor does not align with a valid record boundary; use nextCursor from the previous response");
+        }
+      });
       const consumed = selected.reduce((sum, line) => sum + Buffer.byteLength(`${line}\n`, "utf8"), 0);
       const nextOffset = offset + consumed;
       return {

@@ -97,5 +97,6 @@ describe("ripgrep argument injection hardening", () => {
     const page2 = await manager.read(session.id, "tester", Number(page1.nextCursor), 2);
     expect(page2.results).toHaveLength(1);
     expect(page2.nextCursor).toBeNull();
+    await expect(manager.read(session.id, "tester", 5, 2)).rejects.toThrow(/record boundary/i);
   });
 });

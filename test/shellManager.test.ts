@@ -104,6 +104,7 @@ describe("shell process termination and lifecycle", () => {
       expect(pages).toBeGreaterThan(1);
       expect(combined).toContain("line-0-");
       expect(combined).toContain("line-11-");
+      await expect(manager.read(session.id, "tester", 5, 10)).rejects.toThrow(/record boundary/i);
     } finally {
       await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
